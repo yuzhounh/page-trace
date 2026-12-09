@@ -73,6 +73,16 @@ test('tables with blank lines between rows render with columns, inline formattin
   }
   assert.equal(render('| A | B |\n| --- | --- |\n\n| 1 | 2 |').querySelectorAll('td').length, 2);
 });
+test('saved table rows recover alongside a single-line display formula', () => {
+  const { dom, render } = setup();
+  const note = '$$f(t) = t^2$$\n\n| A | B |\n| --- | --- |\n| 1 | $t_0$ |';
+  const root = render(dom.window.PageTraceNotes.normalizeForSave(note));
+  assert.equal(root.querySelector('.katex-display annotation')?.textContent, 'f(t) = t^2');
+  const table = root.querySelector('table');
+  assert.ok(table);
+  assert.deepEqual([...table.querySelectorAll('th')].map(cell => cell.textContent), ['A', 'B']);
+  assert.equal(table.querySelector('td .katex annotation')?.textContent, 't_0');
+});
 test('table recovery preserves fenced code, surrounding prose and ordinary pipe-separated text', () => {
   const { render } = setup();
   const table = '| A | B |\n\n| --- | --- |\n\n| 1 | 2 |';

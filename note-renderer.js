@@ -51,7 +51,11 @@
       },
       extensions: [{
         name: 'blockMath', level: 'block',
-        start: src => src.search(/\$\$|\\\[/),
+        start(src) {
+          // Only advertise an opener that starts after a line break and occupies its own line.
+          const opener = /\n(?:\$\$|\\\[)[ \t]*\n/.exec(src);
+          return opener ? opener.index + 1 : -1;
+        },
         tokenizer(src) {
           const match = /^(?:\$\$[ \t]*\n([\s\S]+?)\n[ \t]*\$\$|\\\[[ \t]*\n([\s\S]+?)\n[ \t]*\\\])[ \t]*(?:\n|$)/.exec(src);
           if (match) return { type: 'blockMath', raw: match[0], text: match[1] || match[2], display: true };
