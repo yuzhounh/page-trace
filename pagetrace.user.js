@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PageTrace - Web Memo & Cloud Capture
 // @namespace    https://page-trace.pages.dev/
-// @version      1.16.6
+// @version      1.16.7
 // @description  优雅捕获网页标题、网址与速记笔记，并无缝同步到 Firebase Cloud Firestore。支持快捷键与本地认证桥接。
 // @author       Jing Wang
 // @license      GPL-3.0
@@ -335,17 +335,33 @@
 
   // 云端已确认的副本只为看板首屏补位。只保留本月和上月（UTC）：
   // 升级后的首次保存也补齐旧副本索引，再按月份删除；不访问待提交草稿或云端笔记。
-  function pruneSharedCopies(uid, keys) {
+  function pruneSharedCopies(uid, keys, defer = false) {
     if (CONFIG.uid !== uid || typeof GM_deleteValue !== 'function') return;
     indexSharedCopies(uid, keys);
     const now = new Date();
     const cutoff = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
     const prefix = `pagetrace_saved_v1_${CONFIG.projectId}_${uid}_`;
     const indexPrefix = `pagetrace_saved_month_v2_${CONFIG.projectId}_${uid}_`;
-    for (const key of keys) {
-      if (!key.startsWith(indexPrefix) || key.slice(indexPrefix.length, indexPrefix.length + 7) >= cutoff) continue;
-      GM_deleteValue(prefix + key.slice(-32));
-      GM_deleteValue(key);
+    const candidates = keys.filter(key => key.startsWith(indexPrefix) &&
+      /^\d{4}-(?:0[1-9]|1[0-2])_[a-f0-9]{32}$/.test(key.slice(indexPrefix.length)) &&
+      key.slice(indexPrefix.length, indexPrefix.length + 7) < cutoff);
+    // Verify old bodies in bounded batches after the initial dashboard reply.
+    function clean(start) {
+      if (CONFIG.uid !== uid) return;
+      for (const key of candidates.slice(start, start + 50)) {
+        const id = key.slice(-32), note = GM_getValue(prefix + id, null);
+        if (GM_getValue(key, false) !== true || note?.id !== id || note.source !== 'userscript' ||
+            !['title', 'url', 'note', 'createdAt'].every(field => typeof note[field] === 'string') ||
+            !Number.isFinite(Date.parse(note.createdAt)) ||
+            key !== indexPrefix + new Date(note.createdAt).toISOString().slice(0, 7) + '_' + id) continue;
+        GM_deleteValue(prefix + id);
+        GM_deleteValue(key);
+      }
+      if (start + 50 < candidates.length) setTimeout(() => clean(start + 50), 1500);
+    }
+    if (candidates.length) {
+      if (defer) setTimeout(() => clean(0), 1500);
+      else clean(0);
     }
   }
 
@@ -400,7 +416,7 @@
         records, changedId }, origin);
       // 先回复看板再清理，看板的等待时间不受影响；本次已发出的旧副本仍由看板在内存中使用。
       if (records) {
-        try { pruneSharedCopies(uid, keys); }
+        try { pruneSharedCopies(uid, keys, true); }
         catch (error) { console.warn('[PageTrace] 清理共享缓存失败:', error); }
       }
     }

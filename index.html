@@ -3834,20 +3834,40 @@
       return `pagetrace_scope_v3_${uid}_${scope.key}`;
     }
 
+    function ownedScope(uid, key, raw) {
+      if (!uid || !raw || typeof key !== 'string' || !key.startsWith(`pagetrace_scope_v3_${uid}_`)) return false;
+      try {
+        const value = JSON.parse(raw), scope = value?.scope;
+        return value?.version === 3 && Array.isArray(value.notes) && typeof value.complete === 'boolean'
+          && Number.isFinite(value.touched) && Number.isSafeInteger(scope?.start) && scope.end > scope.start
+          && /^(?:year:\d{4}|month:\d{4}-(?:0[1-9]|1[0-2])):-?\d+$/.test(scope.key)
+          && scope.key.endsWith(':' + scope.start) && scopeStorageKey(uid, scope) === key;
+      } catch { return false; }
+    }
+
     function persistScopeCache(uid, state) {
       if (state.scope.key === 'all') return; // 搜索全文只在本次页面会话复用。
       try {
         const key = scopeStorageKey(uid, state.scope);
         const value = JSON.stringify({ version: 3, scope: state.scope, complete: state.complete, notes: state.notes, touched: Date.now() });
         const indexKey = `pagetrace_scope_index_v3_${uid}`;
-        let index = JSON.parse(localStorage.getItem(indexKey) || '[]').filter(item => item.key !== key);
+        const existing = localStorage.getItem(key);
+        if (existing !== null && !ownedScope(uid, key, existing)) return false;
+        const candidates = new Map();
+        for (const item of JSON.parse(localStorage.getItem(indexKey) || '[]')) {
+          if (!item || typeof item.key !== 'string' || item.key === key || !Number.isFinite(item.touched)
+              || !item.key.startsWith(`pagetrace_scope_v3_${uid}_`)) continue;
+          const raw = localStorage.getItem(item.key);
+          if (ownedScope(uid, item.key, raw)) candidates.set(item.key, { key: item.key, bytes: raw.length * 2, touched: item.touched });
+        }
+        let index = [...candidates.values()];
         index.push({ key, bytes: value.length * 2, touched: Date.now() });
         index.sort((a, b) => Number(b.key === key) - Number(a.key === key) || b.touched - a.touched);
         let bytes = 0;
         index = index.filter((item, i) => {
           bytes += item.bytes;
           if (i === 0 || (i < 12 && bytes <= 3 * 1024 * 1024)) return true;
-          localStorage.removeItem(item.key);
+          if (ownedScope(uid, item.key, localStorage.getItem(item.key))) localStorage.removeItem(item.key);
           return false;
         });
         localStorage.setItem(key, value);

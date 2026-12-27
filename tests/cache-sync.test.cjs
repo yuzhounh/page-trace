@@ -200,7 +200,7 @@ function page(t, { store = new Map(), cached = [], uid = 'alice', userscript = t
   };
   if (calendarSummary) w.localStorage.setItem(`pagetrace_calendar_v1_${uid}_${calendarSummary.timeZone.replace(/\//g, '__')}`, JSON.stringify(calendarSummary));
   if (userscript) p.loadUserscript();
-  if (dashboard) w.eval(dashboardCode + `\nwindow.fixtureUI = { selectMonth, selectYear, showTrashModal, hideTrashModal,
+  if (dashboard) w.eval(dashboardCode + `\nwindow.fixtureUI = { persistScopeCache, selectMonth, selectYear, showTrashModal, hideTrashModal,
     handleCopyFilteredNotes, hideSearchBar, flush: flushPendingNotesWork, state: () => ({ scope: activeNotesScope, loading: notesScopeLoading,
       complete: hasCompleteNotesCache, notes: notesData, trashComplete, trashLoading, trash: trashNotesData }) };`);
   return p;
@@ -821,6 +821,22 @@ test('a failed body-cache write retries on the next status snapshot and stops re
   assert.equal(p.metrics.storageWrites.filter(name => name === key).length, 0);
 });
 
+test('malformed scope indexes do not evict personal keys, another user or a changed body', async t => {
+  const p = page(t, { store: signedStore(), cached: null });
+  const storage = p.w.localStorage;
+  const index = 'pagetrace_scope_index_v3_alice';
+  const keep = ['personal', 'pagetrace_scope_v3_bob_year:2021:1', 'pagetrace_scope_v3_alice_year:2022:1'];
+  for (const key of keep) storage.setItem(key, 'keep');
+  storage.setItem(index, JSON.stringify(keep.map(key => ({ key, touched: 1, bytes: 4000000 }))));
+  for (let i = 1; i <= 13; i++) {
+    const scope = { key: 'year:' + (2000+i) + ':' + i, start: i, end: i+1 };
+    assert.ok(p.w.fixtureUI.persistScopeCache('alice', { scope, notes: [], complete: true }));
+  }
+  assert.equal(storage.getItem('pagetrace_scope_v3_alice_year:2001:1'), null);
+  assert.equal(JSON.parse(storage.getItem(index)).length, 12);
+  for (const key of keep) assert.equal(storage.getItem(key), 'keep');
+});
+
 test('revisiting a cached month refreshes its LRU metadata without rewriting the body', async t => {
   const now = new Date(), prior = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const current = makeNote('current-lru'), older = datedNote('older-lru', prior.getFullYear(), prior.getMonth() + 1);
@@ -839,7 +855,7 @@ test('revisiting a cached month refreshes its LRU metadata without rewriting the
   assert.equal(p.metrics.storageWrites.filter(key => key.startsWith('pagetrace_scope_v3_')).length, 0);
 });
 
-test('userscript keeps only current and previous month copies and prunes after replying without reading old bodies', async t => {
+test('userscript keeps only current and previous month copies and checks ownership after replying before pruning', async t => {
   const now = new Date(), prior = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const recent = datedNote('1'.repeat(32), now.getFullYear(), now.getMonth() + 1, 'Recent capture');
   const previous = datedNote('2'.repeat(32), prior.getFullYear(), prior.getMonth() + 1, 'Previous month capture');
@@ -851,13 +867,16 @@ test('userscript keeps only current and previous month copies and prunes after r
   await p.login(); await p.reply();
   assert.deepEqual(p.ids(), [recent.id]);
   for (const note of [recent, previous]) assert.ok(p.store.has(prefix + note.id) && p.store.has(index(note)));
+  assert.equal(p.gmReads.includes(prefix + old.id), false, 'first reply skips old bodies');
+  await p.timeout(1500);
   assert.equal(p.store.has(prefix + old.id), false);
   assert.equal(p.store.has(index(old)), false);
-  assert.equal(p.gmReads.includes(prefix + old.id), false, 'old bodies are pruned by month index only');
+  assert.ok(p.gmReads.includes(prefix + old.id), 'expired body was checked');
   const later = datedNote('4'.repeat(32), now.getFullYear() - 2, 4, 'Late old capture');
   p.w.GM_setValue(prefix + later.id, later); p.w.GM_setValue(index(later), true);
   p.w.GM_setValue('pagetrace_saved_signal_v1_page-trace-app_alice', { id: recent.id });
   await p.flush();
+  await p.timeout(1500);
   assert.equal(p.store.has(prefix + later.id), false, 'the next reply prunes copies that became old');
   assert.ok(p.store.has(prefix + recent.id));
 });
