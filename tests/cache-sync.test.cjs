@@ -931,3 +931,23 @@ test('the first save after upgrading prunes unindexed legacy copies without touc
   assert.deepEqual(p.store.get(otherKey), old);
   assert.deepEqual(p.store.get(draftKey), old);
 });
+
+test('expired copies use confirmed bodies even with wrong or invalid index records', async t => {
+  const store = signedStore(), base = 'pagetrace_saved_month_v2_page-trace-app_alice_';
+  const live = makeNote('e'.repeat(32), 'Keep');
+  const old = ['a', 'b', 'c', 'd'].map(c => datedNote(c.repeat(32), 2018, 3, c));
+  for (const note of [...old, live]) store.set(prefix + note.id, note);
+  store.set(base + '2099-12_' + old[0].id, true);
+  store.set(base + 'broken_' + old[1].id, 'personal');
+  store.set(base + '2018-03_' + old[2].id, false);
+  store.set(prefix + old[3].id, { ...old[3], source: 'unknown' });
+  store.set(base + '2019-01_' + live.id, true);
+  const p = page(t, { store, cached: null, url: 'https://example.test/article', dashboard: false });
+  await p.save('Fresh capture');
+  for (const note of old.slice(0, 3)) assert.equal(p.store.has(prefix + note.id), false);
+  assert.ok(p.store.has(prefix + old[3].id));
+  assert.equal(p.store.get(base + 'broken_' + old[1].id), 'personal');
+  assert.equal(p.store.get(base + '2018-03_' + old[2].id), false);
+  assert.ok(p.store.has(prefix + live.id));
+  assert.equal(p.store.get(base + live.createdAt.slice(0, 7) + '_' + live.id), true);
+});
