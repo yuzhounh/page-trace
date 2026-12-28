@@ -3,21 +3,23 @@
   if (!window.PageTraceNative) return;
   const key = 'pagetrace_android_draft_v1';
   const fields = [createTitle, createUrl, createNoteInput];
+  let restoreBlocked = false;
   const persist = () => {
+    if (restoreBlocked) return;
     localStorage.setItem(key, JSON.stringify({ title: createTitle.value, url: createUrl.value, note: createNoteInput.value }));
   };
-  function fill(draft) {
+  function fill(draft, restoring = false) {
     createTitle.value = draft.title || '';
     createUrl.value = draft.url || '';
     createNoteInput.value = draft.note || '';
-    persist();
     showCreateModal();
+    if (!restoring) { restoreBlocked = false; persist(); }
   }
   window.PageTraceAndroid = {
     receive(payload) {
       if (btnSubmitCreate.disabled) return false;
       const message = '当前还有未保存的速记，是否用新分享的内容替换？';
-      const dirty = fields.some(field => field.value.trim());
+      const dirty = restoreBlocked || fields.some(field => field.value.trim());
       if (dirty && window.PageTraceAndroid.confirm) {
         window.PageTraceAndroid.confirm(message, '替换').then(ok => { if (ok) window.PageTraceAndroid.apply(payload); });
         return true;
@@ -42,7 +44,7 @@
       } catch (error) { showUndoToast('登录失败：' + error.message, null, 4000, '⚠️'); }
     },
     saved() {
-      localStorage.removeItem(key);
+      if (!restoreBlocked) localStorage.removeItem(key);
       showUndoToast('已保存到云端收件箱', null, 3000);
     },
     idle() { window.PageTraceNative.postMessage('ready'); },
@@ -56,9 +58,19 @@
   };
   fields.forEach(field => field.addEventListener('input', persist));
   document.addEventListener('visibilitychange', persist);
+  let draft;
   try {
-    const draft = JSON.parse(localStorage.getItem(key) || 'null');
-    if (draft && (draft.title || draft.url || draft.note)) fill(draft);
-  } catch (_) { localStorage.removeItem(key); }
+    draft = JSON.parse(localStorage.getItem(key) || 'null');
+    if (draft !== null && (!draft || typeof draft !== 'object' || Array.isArray(draft) ||
+        !['title', 'url', 'note'].some(field => typeof draft[field] === 'string') ||
+        ['title','url','note'].some(field => field in draft && typeof draft[field] !== 'string'))) {
+      restoreBlocked = true;
+    }
+  } catch { restoreBlocked = true; }
+  if (!restoreBlocked && draft && (draft.title || draft.url || draft.note)) {
+    restoreBlocked = true;
+    try { fill(draft, true); restoreBlocked = false; }
+    catch { console.warn('[PageTrace] 原草稿已保留，请重新打开后重试'); }
+  }
   window.PageTraceNative.postMessage('ready');
 })();

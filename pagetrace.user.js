@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PageTrace - Web Memo & Cloud Capture
 // @namespace    https://page-trace.pages.dev/
-// @version      1.16.8
+// @version      1.16.9
 // @description  优雅捕获网页标题、网址与速记笔记，并无缝同步到 Firebase Cloud Firestore。支持快捷键与本地认证桥接。
 // @author       Jing Wang
 // @license      GPL-3.0
@@ -344,14 +344,15 @@
 
   // 云端已确认的副本只为看板首屏补位。只保留本月和上月（UTC）：
   // 升级后的首次保存也补齐旧副本索引，再按月份删除；不访问待提交草稿或云端笔记。
-  function pruneSharedCopies(uid, keys, defer = false) {
+  const checkedCopies = new Map();
+  function pruneSharedCopies(uid, keys, defer = false, repaired = null, changedId = null) {
     if (CONFIG.uid !== uid || typeof GM_deleteValue !== 'function') return;
     indexSharedCopies(uid, keys);
     const now = new Date();
     const cutoff = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
     const prefix = `pagetrace_saved_v1_${CONFIG.projectId}_${uid}_`;
     const indexPrefix = `pagetrace_saved_month_v2_${CONFIG.projectId}_${uid}_`;
-    const candidates = keys.filter(key => key.startsWith(prefix) && /^[a-f0-9]{32}$/.test(key.slice(prefix.length)));
+    const bodies = new Set(keys.filter(key => key.startsWith(prefix) && /^[a-f0-9]{32}$/.test(key.slice(prefix.length))));
     const indexes = new Map();
     for (const key of keys) {
       if (!key.startsWith(indexPrefix) || !monthIndex.test(key.slice(indexPrefix.length))) continue;
@@ -359,6 +360,22 @@
       if (!indexes.has(id)) indexes.set(id, []);
       indexes.get(id).push(key);
     }
+    for (const [id, refs] of indexes) {
+      if (bodies.has(prefix + id) || GM_getValue(prefix + id, null) !== null) continue;
+      setTimeout(() => {
+        if (CONFIG.uid !== uid || GM_listValues().includes(prefix + id)) return;
+        for (const ref of refs) {
+          if (GM_getValue(ref, null) === true && GM_getValue(prefix + id, null) === null && CONFIG.uid === uid)
+            GM_deleteValue(ref);
+        }
+        checkedCopies.delete(prefix + id);
+      }, 1500);
+    }
+    const candidates = [...bodies].filter(key => {
+      const id = key.slice(prefix.length), refs = indexes.get(id) || [], checked = checkedCopies.get(key);
+      return id === changedId || refs.length !== 1 || refs[0].slice(indexPrefix.length, indexPrefix.length + 7) < cutoff ||
+        !checked || checked.index !== refs[0] || Date.now() - checked.at >= 86400000;
+    });
     function clean(start) {
       if (CONFIG.uid !== uid) return;
       for (const key of candidates.slice(start, start + 50)) {
@@ -366,11 +383,17 @@
         const month = sharedMonth(note, id);
         if (!month || CONFIG.uid !== uid) continue;
         const canonical = indexPrefix + month + '_' + id;
-        if (month >= cutoff && GM_getValue(canonical, null) === null) GM_setValue(canonical, true);
-        if (month < cutoff) GM_deleteValue(key);
+        const missing = month >= cutoff && GM_getValue(canonical, null) === null;
+        if (missing) GM_setValue(canonical, true);
+        if (month < cutoff) {
+          if (sharedMonth(GM_getValue(key, null), id) !== month || CONFIG.uid !== uid) continue;
+          GM_deleteValue(key);
+          checkedCopies.delete(key);
+        } else checkedCopies.set(key, { index: canonical, at: Date.now() });
         for (const index of indexes.get(id) || []) {
           if ((month < cutoff || index !== canonical) && GM_getValue(index, null) === true) GM_deleteValue(index);
         }
+        if (missing && repaired) repaired(id);
       }
       if (start + 50 < candidates.length) setTimeout(() => clean(start + 50), 1500);
     }
@@ -431,7 +454,9 @@
         records, changedId }, origin);
       // 先回复看板再清理，看板的等待时间不受影响；本次已发出的旧副本仍由看板在内存中使用。
       if (records) {
-        try { pruneSharedCopies(uid, keys, true); }
+        try { pruneSharedCopies(uid, keys, true, id => {
+          if (cacheRequest?.uid === uid && CONFIG.uid === uid) sendSharedCache(id);
+        }, changedId); }
         catch (error) { console.warn('[PageTrace] 清理共享缓存失败:', error); }
       }
     }
