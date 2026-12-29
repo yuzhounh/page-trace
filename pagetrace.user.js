@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PageTrace - Web Memo & Cloud Capture
 // @namespace    https://page-trace.pages.dev/
-// @version      1.16.9
+// @version      1.16.11
 // @description  优雅捕获网页标题、网址与速记笔记，并无缝同步到 Firebase Cloud Firestore。支持快捷键与本地认证桥接。
 // @author       Jing Wang
 // @license      GPL-3.0
@@ -539,6 +539,7 @@
       width,
       height,
       viewBox: '0 0 24 24',
+      'aria-hidden': 'true',
       fill: 'none',
       stroke: 'currentColor',
       'stroke-width': strokeWidth,
@@ -564,583 +565,330 @@
 
     const style = document.createElement('style');
     style.textContent = `
-      :host {
-        all: initial;
-      }
+      :host { all: initial; direction: ltr; }
       .pt-wrap {
+        --edge: 28px;
+        --right: max(var(--edge), env(safe-area-inset-right, 0px));
+        --bottom: max(var(--edge), env(safe-area-inset-bottom, 0px));
+        --space-x: calc(100vw - var(--right) - max(12px, env(safe-area-inset-left, 0px)));
+        --space-y: calc(100vh - var(--bottom) - max(12px, env(safe-area-inset-top, 0px)));
+        --paper: #fff;
+        --ink: #172235;
+        --muted: #53647a;
+        --line: #dce3ec;
+        --field: #fff;
+        --soft: #f3f6fa;
+        --accent: #205cc5;
+        --tint: #edf4ff;
+        --ring: #578de2;
+        --shadow: 0 8px 30px #0f172a21, 0 2px 6px #0f172a0d;
+        --warning: #ad6000;
+        --error: #c72e37;
         position: fixed;
-        right: 28px;
-        bottom: 28px;
+        right: var(--right);
+        bottom: var(--bottom);
         z-index: 2147483647;
         display: flex;
         flex-direction: column;
         align-items: flex-end;
-        gap: 8px;
+        gap: 10px;
+        color-scheme: light;
+        color: var(--ink);
         pointer-events: none;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-        font-size: 13px;
+        font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
         user-select: none;
         -webkit-user-select: none;
       }
-
-      /* 展开式浮动速记卡片 */
-      .pt-card {
-        pointer-events: auto;
-        width: 324px;
-        max-height: calc(100vh - 80px);
-        box-sizing: border-box;
-        background: rgba(255, 255, 255, 0.95);
-        border: 1px solid rgba(0, 0, 0, 0.08);
+      .pt-wrap.dark {
+        color-scheme: dark;
+        --paper: #1e293b;
+        --ink: #f1f5f9;
+        --muted: #b1bfd2;
+        --line: #405068;
+        --field: #131e30;
+        --soft: #2b394e;
+        --accent: #9ac4ff;
+        --tint: #233d63;
+        --ring: #72a6f4;
+        --shadow: 0 10px 32px #0005, 0 2px 6px #0002;
+        --warning: #fbbf55;
+        --error: #ff9098;
+      }
+      @supports (height: 100dvh) {
+        .pt-wrap { --space-y: calc(100dvh - var(--bottom) - max(12px, env(safe-area-inset-top, 0px))); }
+      }
+      .pt-wrap * { box-sizing: border-box; }
+      .pt-wrap button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        border: 0;
+        padding: 0;
+        font: inherit;
+        cursor: pointer;
+        transition: color .15s, background-color .15s, border-color .15s, box-shadow .15s;
+      }
+      .pt-wrap :is(button, a):focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
+      }
+      .pt-card, .pt-tooltip {
+        background: var(--paper);
+        border: 1px solid var(--line);
         border-radius: 14px;
-        padding: 12px 14px;
-        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
-        backdrop-filter: blur(16px) saturate(180%);
-        -webkit-backdrop-filter: blur(16px) saturate(180%);
+        box-shadow: var(--shadow);
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+      }
+
+      /* 速记卡片与悬浮球共用右边界，短视口优先保留保存操作。 */
+      .pt-card {
         display: none;
         flex-direction: column;
         gap: 10px;
-        transform: translateY(6px) scale(0.97);
-        opacity: 0;
-        transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+        pointer-events: auto;
+        width: min(348px, var(--space-x));
+        max-height: calc(var(--space-y) - 56px);
+        padding: 12px;
+        overflow-y: auto;
       }
-      .pt-card.active {
-        display: flex;
-        transform: translateY(0) scale(1);
-        opacity: 1;
-      }
-
+      .pt-card.active { display: flex; }
       .pt-card-header {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        margin-bottom: 2px;
+        gap: 10px;
+        flex: none;
+        padding-left: 3px;
       }
-      .pt-close-btn {
-        background: none;
-        border: none;
-        color: #94a3b8;
-        font-size: 16px;
-        cursor: pointer;
-        padding: 0 4px;
-        line-height: 1;
-        margin-left: auto;
-      }
-      .pt-close-btn:hover {
-        color: #475569;
-      }
-
       .pt-input-title {
         flex: 1;
-        font-size: 13px;
+        min-width: 0;
+        color: var(--ink);
+        font-size: 14px;
         font-weight: 600;
-        color: #0f172a;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
         text-decoration: none;
+      }
+      .pt-page-title, .pt-source {
         display: block;
-        padding: 0 2px;
-        transition: color 150ms ease;
-      }
-      .pt-input-title:hover {
-        color: #2563eb;
-        text-decoration: underline;
-      }
-
-      .pt-input-wrap {
-        width: 100%;
-        border: 1px solid #cbd5e1;
-        border-radius: 8px;
-        background: #ffffff;
         overflow: hidden;
-        transition: border-color 150ms ease, box-shadow 150ms ease;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .pt-source {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 400;
+        margin-top: 1px;
+      }
+      .pt-input-title:hover { color: var(--accent); text-decoration: underline; }
+      .pt-close-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        color: var(--muted);
+        background: transparent;
+      }
+      .pt-close-btn:hover { color: var(--ink); background: var(--soft); }
+      .pt-input-wrap {
+        display: flex;
+        flex-direction: column;
+        min-height: 132px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--field);
       }
       .pt-input-wrap:focus-within {
-        border-color: #3b82f6;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        border-color: var(--ring);
+        box-shadow: 0 0 0 3px var(--tint);
       }
       .pt-textarea {
+        display: block;
         width: 100%;
-        box-sizing: border-box;
-        border: none;
-        border-radius: 0;
-        padding: 8px 8px;
-        font-size: 13px;
-        line-height: 1.5;
-        resize: none;
         min-height: 75px;
         max-height: 320px;
         height: 75px;
+        border: 0;
+        padding: 10px 11px;
+        font: inherit;
+        font-size: 14px;
+        line-height: 1.55;
+        resize: none;
         outline: none;
-        background: #ffffff;
-        color: #1e293b;
-        font-family: inherit;
-        word-break: break-word;
-        overflow-wrap: anywhere;
-        text-rendering: optimizeLegibility;
-        scrollbar-width: thin;
-        scrollbar-color: #cbd5e1 transparent;
-        transition: none;
-        display: block;
-        overflow-y: hidden;
-      }
-      .pt-textarea::-webkit-scrollbar {
-        width: 3px;
-      }
-      .pt-textarea::-webkit-scrollbar-track {
         background: transparent;
+        color: var(--ink);
+        user-select: text;
+        -webkit-user-select: text;
+        overflow-wrap: anywhere;
+        scrollbar-width: thin;
+        overflow-y: auto;
       }
-      .pt-textarea::-webkit-scrollbar-thumb {
-        background: #cbd5e1;
-        border-radius: 2px;
-      }
-      .pt-textarea::-webkit-scrollbar-thumb:hover {
-        background: #94a3b8;
-      }
-      .pt-textarea:focus {
-        border-color: transparent;
-        box-shadow: none;
-      }
-      .pt-send-btn {
-        width: 26px;
-        height: 26px;
-        border-radius: 50%;
-        border: none;
-        background: #2563eb;
-        color: #ffffff;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        flex: 0 0 auto;
-        transition: all 150ms ease;
-        padding: 0;
-      }
+      .pt-textarea::placeholder { color: var(--muted); opacity: 1; }
       .pt-input-actions {
-        min-height: 38px;
-        padding: 4px 8px 8px;
+        flex: none;
+        padding: 7px 8px 7px 11px;
         display: flex;
-        align-items: flex-end;
-        justify-content: flex-end;
-        background: #ffffff;
-      }
-      .pt-send-btn:hover {
-        background: #1d4ed8;
-        transform: scale(1.05);
-      }
-      .pt-send-btn:active {
-        transform: scale(0.95);
-      }
-      .pt-send-btn:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-
-      /* 底部主浮动胶囊条 */
-      .pt-bar {
-        position: relative;
-        pointer-events: auto;
-        display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
+        border-top: 1px solid var(--line);
       }
+      .pt-save-hint { font-size: 12px; color: var(--muted); }
+      .pt-wrap .pt-send-btn {
+        min-height: 32px;
+        margin-left: auto;
+        padding: 5px 13px;
+        gap: 5px;
+        border-radius: 8px;
+        background: #2563eb;
+        color: #fff;
+        font-weight: 600;
+      }
+      .pt-send-btn:hover:not(:disabled) { background: #1d4ed8; }
+      .pt-send-btn:disabled { cursor: wait; }
 
-      /* 悬停快捷操作提示框 (Tooltip - 默认浅色模式) */
+      /* 快捷操作只在悬浮球旁显示，不拦截下层网页。 */
+      .pt-bar { position: relative; pointer-events: auto; display: flex; }
       .pt-tooltip {
         position: absolute;
         right: 56px;
         bottom: 0;
+        width: max-content;
+        max-width: calc(var(--space-x) - 56px);
+        max-height: var(--space-y);
+        overflow-y: auto;
         pointer-events: none;
-        padding: 10px 14px;
+        padding: 12px 14px;
         border-radius: 12px;
-        background: rgba(255, 255, 255, 0.96);
-        color: #1e293b;
-        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14), 0 2px 8px rgba(15, 23, 42, 0.05);
-        backdrop-filter: blur(16px) saturate(180%);
-        -webkit-backdrop-filter: blur(16px) saturate(180%);
-        border: 1px solid rgba(0, 0, 0, 0.08);
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 7px 14px;
+        visibility: hidden;
         opacity: 0;
-        transform: translateX(8px) scale(0.96);
-        transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
-        z-index: 20;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        white-space: nowrap;
+        transition: opacity .14s;
       }
-      .pt-tooltip.show {
-        opacity: 1;
-        transform: translateX(0) scale(1);
-      }
-      .pt-tip-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-size: 12px;
-        line-height: 1.4;
-      }
+      .pt-tooltip.show { visibility: visible; opacity: 1; }
+      .pt-tip-row { display: contents; }
       .pt-tip-key {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 118px;
-        flex-shrink: 0;
-        padding: 2.5px 6px;
-        font-size: 11px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
-        font-weight: 600;
-        border-radius: 6px;
-        background: #f1f5f9;
-        color: #2563eb;
-        border: 1px solid #cbd5e1;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
-        box-sizing: border-box;
-        white-space: nowrap;
-      }
-      .pt-tip-desc {
-        color: #334155;
-        font-size: 12.5px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: var(--soft);
+        color: var(--muted);
+        padding: 2px 6px;
+        font: inherit;
+        font-size: 12px;
         font-weight: 500;
+        text-align: center;
       }
+      .pt-tip-desc { overflow-wrap: anywhere; }
+      .pt-tip-row:last-child .pt-tip-desc { color: var(--muted); }
 
-      .pt-pill-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
+      .pt-wrap .pt-pill-btn {
         width: 46px;
         height: 46px;
-        padding: 0;
-        border: 1px solid rgba(0, 0, 0, 0.08);
+        border: 1px solid var(--line);
         border-radius: 50%;
-        background: rgba(255, 255, 255, 0.8);
-        color: #334155;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        backdrop-filter: blur(8px) saturate(130%);
-        -webkit-backdrop-filter: blur(8px) saturate(130%);
-        cursor: pointer;
-        opacity: 0.8;
-        transition: all 220ms cubic-bezier(0.16, 1, 0.3, 1);
-        outline: none;
+        background: var(--paper);
+        color: var(--muted);
+        box-shadow: 0 2px 9px #0f172a24;
+        opacity: .82;
       }
-      .pt-pill-btn:hover {
+      .pt-pill-btn:is(:hover, :focus-visible, .recording, .success, .warning, .error) {
+        color: var(--accent);
+        border-color: var(--ring);
+        box-shadow: 0 3px 12px #16459033;
         opacity: 1;
-        background: rgba(255, 255, 255, 0.96);
-        border-color: #3b82f6;
-        color: #2563eb;
-        box-shadow: 0 6px 20px rgba(37, 99, 235, 0.22);
-        transform: scale(1.06);
       }
-      .pt-pill-btn:active {
-        transform: scale(0.95);
+      .pt-pill-btn:is(.recording, :active) { background: var(--tint); }
+      .pt-pill-btn.warning { color: var(--warning); border-color: currentColor; }
+      .pt-pill-btn.error { color: var(--error); border-color: currentColor; }
+      .pt-status-icon { display: none; }
+      .pt-status-icon.show { display: flex; }
+      .pt-status-icon.show + svg { display: none; }
+      .pt-pill-btn > * { pointer-events: none; }
+      @media (max-width: 440px), (max-height: 420px) {
+        .pt-wrap { --edge: 12px; }
       }
-      .pt-pill-btn.recording {
-        opacity: 1;
-        background: #eff6ff;
-        color: #2563eb;
-        border-color: #93c5fd;
-        box-shadow: 0 4px 16px rgba(37, 99, 235, 0.15);
-      }
-      .pt-pill-btn.success {
-        opacity: 1;
-        border-color: #93c5fd;
-        background: rgba(255, 255, 255, 0.96);
-        box-shadow: 0 4px 16px rgba(37, 99, 235, 0.2);
-      }
-      .pt-pill-btn.warning {
-        opacity: 1;
-        border-color: #fcd34d;
-        background: rgba(255, 255, 255, 0.96);
-        box-shadow: 0 4px 16px rgba(245, 158, 11, 0.25);
-      }
-      .pt-pill-btn.error {
-        opacity: 1;
-        border-color: #fca5a5;
-        background: rgba(255, 255, 255, 0.96);
-        box-shadow: 0 4px 16px rgba(239, 68, 68, 0.25);
-      }
-      .pt-status-icon {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 100%;
-        opacity: 0;
-        transform: scale(0.6);
-        transition: opacity 180ms cubic-bezier(0.16, 1, 0.3, 1), transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
-        pointer-events: none;
-      }
-      .pt-status-icon.show {
-        opacity: 1;
-        transform: scale(1);
-      }
-      .pt-status-icon.success {
-        color: #2563eb;
-      }
-      .pt-status-icon.warning {
-        color: #f59e0b;
-      }
-      .pt-status-icon.error {
-        color: #ef4444;
-      }
-
-      /* 暗色模式适配 */
-      @media (prefers-color-scheme: dark) {
-        .pt-card {
-          background: rgba(30, 41, 59, 0.94);
-          border-color: rgba(255, 255, 255, 0.1);
-          color: #f8fafc;
-        }
-        .pt-close-btn {
-          color: #94a3b8;
-        }
-        .pt-close-btn:hover {
-          background: rgba(255, 255, 255, 0.1);
-          color: #f8fafc;
-        }
-        .pt-input-title {
-          background: #0f172a;
-          color: #94a3b8;
-          border-color: #334155;
-        }
-        .pt-textarea {
-          background: #0f172a;
-          color: #f8fafc;
-        }
-        .pt-input-wrap {
-          background: #0f172a;
-          border-color: #334155;
-        }
-        .pt-input-wrap:focus-within {
-          border-color: #60a5fa;
-        }
-        .pt-input-actions {
-          background: #0f172a;
-        }
-        .pt-textarea::-webkit-scrollbar-thumb {
-          background: #334155;
-        }
-        .pt-textarea::-webkit-scrollbar-thumb:hover {
-          background: #475569;
-        }
-        .pt-textarea:focus {
-          border-color: #60a5fa;
-        }
-        .pt-pill-btn {
-          background: #1e293b;
-          border-color: #334155;
-          color: #94a3b8;
-          box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-          opacity: 0.9;
-        }
-        .pt-pill-btn:hover {
-          opacity: 1;
-          background: #0f172a;
-          border-color: rgba(96, 165, 250, 0.6);
-          color: #93c5fd;
-          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-        }
-        .pt-pill-btn:active {
-          background: #0f172a;
-          transform: scale(0.95);
-        }
-        .pt-pill-btn.recording {
-          opacity: 1;
-          background: #0f172a;
-          border-color: #3b82f6;
-          color: #60a5fa;
-          box-shadow: 0 4px 16px rgba(59, 130, 246, 0.25);
-        }
-        .pt-pill-btn.success {
-          opacity: 1;
-          border-color: #3b82f6;
-          background: #0f172a;
-          box-shadow: 0 4px 16px rgba(59, 130, 246, 0.25);
-        }
-        .pt-pill-btn.warning {
-          opacity: 1;
-          border-color: #f59e0b;
-          background: #0f172a;
-          box-shadow: 0 4px 16px rgba(245, 158, 11, 0.25);
-        }
-        .pt-pill-btn.error {
-          opacity: 1;
-          border-color: #ef4444;
-          background: #0f172a;
-          box-shadow: 0 4px 16px rgba(239, 68, 68, 0.25);
-        }
-        .pt-status-icon.success {
-          color: #3b82f6;
-        }
-        .pt-status-icon.warning {
-          color: #fbbf24;
-        }
-        .pt-status-icon.error {
-          color: #f87171;
-        }
-        .pt-send-btn {
-          background: #3b82f6;
-          color: #ffffff;
-        }
-        .pt-send-btn:hover {
-          background: #60a5fa;
-        }
+      @media (max-width: 440px) {
         .pt-tooltip {
-          background: rgba(30, 41, 59, 0.95);
-          border-color: rgba(255, 255, 255, 0.1);
-          color: #f8fafc;
-          box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
-        }
-        .pt-tip-key {
-          background: rgba(255, 255, 255, 0.08);
-          color: #93c5fd;
-          border-color: rgba(255, 255, 255, 0.15);
-          box-shadow: none;
-        }
-        .pt-tip-desc {
-          color: #e2e8f0;
+          right: 0;
+          bottom: 56px;
+          max-width: var(--space-x);
+          max-height: calc(var(--space-y) - 56px);
+          gap: 6px 10px;
+          padding: 10px;
         }
       }
-
-      /* 宿主页面显式暗色模式适配 */
-      .pt-wrap.dark .pt-card {
-        background: rgba(30, 41, 59, 0.94);
-        border-color: rgba(255, 255, 255, 0.1);
-        color: #f8fafc;
+      @media (pointer: coarse), (max-width: 340px) {
+        .pt-save-hint { display: none; }
+        .pt-close-btn, .pt-wrap .pt-send-btn { min-width: 40px; min-height: 40px; }
       }
-      .pt-wrap.dark .pt-close-btn {
-        color: #94a3b8;
+      @media (pointer: coarse) { .pt-textarea { font-size: 16px; } }
+      @media (forced-colors: active) {
+        .pt-input-wrap:focus-within { outline: 2px solid Highlight; }
       }
-      .pt-wrap.dark .pt-close-btn:hover {
-        background: rgba(255, 255, 255, 0.1);
-        color: #f8fafc;
-      }
-      .pt-wrap.dark .pt-input-title {
-        background: #0f172a;
-        color: #94a3b8;
-        border-color: #334155;
-      }
-      .pt-wrap.dark .pt-textarea {
-        background: #0f172a;
-        color: #f8fafc;
-      }
-      .pt-wrap.dark .pt-input-wrap {
-        background: #0f172a;
-        border-color: #334155;
-      }
-      .pt-wrap.dark .pt-input-wrap:focus-within {
-        border-color: #60a5fa;
-      }
-      .pt-wrap.dark .pt-input-actions {
-        background: #0f172a;
-      }
-      .pt-wrap.dark .pt-textarea::-webkit-scrollbar-thumb {
-        background: #334155;
-      }
-      .pt-wrap.dark .pt-textarea::-webkit-scrollbar-thumb:hover {
-        background: #475569;
-      }
-      .pt-wrap.dark .pt-textarea:focus {
-        border-color: #60a5fa;
-      }
-      .pt-wrap.dark .pt-pill-btn {
-        background: #1e293b;
-        border-color: #334155;
-        color: #94a3b8;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-        opacity: 0.9;
-      }
-      .pt-wrap.dark .pt-pill-btn:hover {
-        opacity: 1;
-        background: #0f172a;
-        border-color: rgba(96, 165, 250, 0.6);
-        color: #93c5fd;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-      }
-      .pt-wrap.dark .pt-pill-btn:active {
-        background: #0f172a;
-        transform: scale(0.95);
-      }
-      .pt-wrap.dark .pt-pill-btn.recording {
-        opacity: 1;
-        background: #0f172a;
-        border-color: #3b82f6;
-        color: #60a5fa;
-        box-shadow: 0 4px 16px rgba(59, 130, 246, 0.25);
-      }
-      .pt-wrap.dark .pt-pill-btn.success {
-        opacity: 1;
-        border-color: #3b82f6;
-        background: #0f172a;
-        box-shadow: 0 4px 16px rgba(59, 130, 246, 0.25);
-      }
-      .pt-wrap.dark .pt-pill-btn.warning {
-        opacity: 1;
-        border-color: #f59e0b;
-        background: #0f172a;
-        box-shadow: 0 4px 16px rgba(245, 158, 11, 0.25);
-      }
-      .pt-wrap.dark .pt-pill-btn.error {
-        opacity: 1;
-        border-color: #ef4444;
-        background: #0f172a;
-        box-shadow: 0 4px 16px rgba(239, 68, 68, 0.25);
-      }
-      .pt-wrap.dark .pt-status-icon.success {
-        color: #3b82f6;
-      }
-      .pt-wrap.dark .pt-status-icon.warning {
-        color: #fbbf24;
-      }
-      .pt-wrap.dark .pt-status-icon.error {
-        color: #f87171;
-      }
-      .pt-wrap.dark .pt-send-btn {
-        background: #3b82f6;
-        color: #ffffff;
-      }
-      .pt-wrap.dark .pt-send-btn:hover {
-        background: #60a5fa;
-      }
-      .pt-wrap.dark .pt-tooltip {
-        background: rgba(30, 41, 59, 0.95);
-        border-color: rgba(255, 255, 255, 0.1);
-        color: #f8fafc;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
-      }
-      .pt-wrap.dark .pt-tip-key {
-        background: rgba(255, 255, 255, 0.08);
-        color: #93c5fd;
-        border-color: rgba(255, 255, 255, 0.15);
-        box-shadow: none;
-      }
-      .pt-wrap.dark .pt-tip-desc {
-        color: #e2e8f0;
+      @media (prefers-reduced-motion: reduce) {
+        .pt-tooltip, .pt-wrap button { transition: none; }
       }
     `;
 
+    // 普通宿主页只按浏览器语言显示，不读取站点偏好或改动采集内容。
+    let language = (navigator.languages || [navigator.language]).find(lang => /^(zh|en)\b/i.test(lang)) || 'en';
+    if (getTrustedAppBaseUrl()) {
+      try {
+        const preference = localStorage.getItem('pagetrace_lang');
+        if (preference === 'zh' || preference === 'en') language = preference;
+      } catch (_) { /* Storage may be unavailable. */ }
+    }
+    const zh = /^zh/i.test(language);
+    const label = (cn, en) => zh ? cn : en;
     const wrap = document.createElement('div');
     wrap.className = 'pt-wrap';
+    wrap.lang = zh ? 'zh-CN' : 'en';
 
     // 1. 卡片
     const card = document.createElement('div');
     card.className = 'pt-card';
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', label('网页速记', 'Quick note'));
 
     const cardHeader = document.createElement('div');
     cardHeader.className = 'pt-card-header';
 
     const titlePreview = document.createElement('a');
     titlePreview.className = 'pt-input-title';
-    titlePreview.href = window.location.href;
     titlePreview.target = '_blank';
     titlePreview.rel = 'noopener noreferrer';
-    titlePreview.title = document.title;
-    titlePreview.textContent = getPageCapture().title;
+    const pageTitle = document.createElement('span');
+    pageTitle.className = 'pt-page-title';
+    pageTitle.dir = 'auto';
+    const source = document.createElement('span');
+    source.className = 'pt-source';
+    titlePreview.append(pageTitle, source);
+    function updatePreview() {
+      const { title, url } = getPageCapture();
+      const domain = window.location.hostname.replace(/^www\./i, '');
+      titlePreview.href = url;
+      titlePreview.title = title || url;
+      pageTitle.textContent = title || domain || url;
+      source.textContent = title && title !== domain ? domain : '';
+    }
+    function showCaptureError(message) {
+      pageTitle.textContent = message;
+      titlePreview.title = message;
+    }
+    updatePreview();
 
     const closeBtn = document.createElement('button');
     closeBtn.className = 'pt-close-btn';
-    closeBtn.textContent = '×';
-    closeBtn.title = '收起 (Esc)';
+    closeBtn.type = 'button';
+    closeBtn.title = label('收起 (Esc)', 'Close (Esc)');
+    closeBtn.setAttribute('aria-label', closeBtn.title);
+    closeBtn.appendChild(createSvgIcon({
+      width: 18, height: 18, strokeWidth: 2,
+      shapes: [{ tag: 'path', attributes: { d: 'M6 6l12 12M18 6 6 18' } }]
+    }));
     cardHeader.append(titlePreview, closeBtn);
 
     const inputWrap = document.createElement('div');
@@ -1148,23 +896,29 @@
 
     const textarea = document.createElement('textarea');
     textarea.className = 'pt-textarea';
-    textarea.placeholder = '输入随手笔记 / 摘要 / 标签...\n支持 Markdown；行内公式 $x^2$，独立公式 $$x^2$$';
+    textarea.setAttribute('aria-label', label('速记备注', 'Note'));
+    textarea.placeholder = label('写下想法、摘要或标签…\n支持 Markdown、$x^2$ 和 $$x^2$$',
+      'Add a note, summary or tag…\nMarkdown, $x^2$ and $$x^2$$ supported');
     textarea.rows = 3;
 
     const saveBtn = document.createElement('button');
     saveBtn.className = 'pt-send-btn';
     saveBtn.type = 'button';
-    saveBtn.title = '保存 (Shift+Enter / Ctrl+Enter)';
+    saveBtn.title = label('保存', 'Save') + ' (Shift+Enter / Ctrl+Enter)';
     saveBtn.appendChild(createSvgIcon({
       width: 15,
       height: 15,
       strokeWidth: 2.5,
-      shapes: [{ tag: 'path', attributes: { d: 'M12 19V5M5 12l7-7 7 7' } }]
+      shapes: [{ tag: 'path', attributes: { d: 'M4 12l5 5L20 6' } }]
     }));
+    saveBtn.append(label('保存', 'Save'));
 
     const inputActions = document.createElement('div');
     inputActions.className = 'pt-input-actions';
-    inputActions.appendChild(saveBtn);
+    const saveHint = document.createElement('span');
+    saveHint.className = 'pt-save-hint';
+    saveHint.textContent = 'Ctrl + Enter / Shift + Enter';
+    inputActions.append(saveHint, saveBtn);
 
     inputWrap.append(textarea, inputActions);
     card.append(cardHeader, inputWrap);
@@ -1175,17 +929,18 @@
 
     const tooltip = document.createElement('div');
     tooltip.className = 'pt-tooltip';
+    tooltip.id = 'pt-shortcuts';
     tooltip.setAttribute('role', 'tooltip');
     [
-      ['鼠标左键', '快速复制 Title + URL 到剪贴板'],
-      ['鼠标右键', '直接保存 Title + URL 至云端'],
-      ['Ctrl + 左键', '在前台新标签页打开云端看板'],
-      ['Ctrl + 右键', '展开速记卡片并备注'],
-      ['Ctrl + Shift + H', '隐藏浮动按钮']
+      [label('左键', 'Click'), label('复制标题和链接', 'Copy title and URL')],
+      [label('右键', 'Right-click'), label('保存标题和链接到云端', 'Save title and URL to cloud')],
+      [label('Ctrl + 左键', 'Ctrl + Click'), label('打开笔记看板', 'Open dashboard')],
+      [label('Ctrl + 右键', 'Ctrl + Right-click'), label('展开速记卡片', 'Open quick note')],
+      ['Ctrl + Shift + H', label('隐藏或恢复悬浮球', 'Hide or show button')]
     ].forEach(([keyText, descriptionText]) => {
       const row = document.createElement('div');
       row.className = 'pt-tip-row';
-      const key = document.createElement('span');
+      const key = document.createElement('kbd');
       key.className = 'pt-tip-key';
       key.textContent = keyText;
       const description = document.createElement('span');
@@ -1198,11 +953,15 @@
     const mainBtn = document.createElement('button');
     mainBtn.className = 'pt-pill-btn';
     mainBtn.type = 'button';
-    mainBtn.setAttribute('aria-label', 'PageTrace 速记浮动按钮');
+    mainBtn.setAttribute('aria-label', label('PageTrace 速记浮动按钮', 'PageTrace quick actions'));
+    mainBtn.setAttribute('aria-describedby', tooltip.id);
 
     const statusIcon = document.createElement('span');
     statusIcon.className = 'pt-status-icon';
-    mainBtn.appendChild(statusIcon);
+    mainBtn.append(statusIcon, createSvgIcon({
+      width: 22, height: 22, strokeWidth: 2.2,
+      shapes: [{ tag: 'path', attributes: { d: 'M4 6.5h16M4 12h16M4 17.5h9' } }]
+    }));
 
     bar.append(tooltip, mainBtn);
     wrap.append(card, bar);
@@ -1248,7 +1007,6 @@
       const targetH = el.scrollHeight + borderOffset;
       const finalH = Math.min(Math.max(targetH, minH), maxH);
       el.style.height = finalH + 'px';
-      el.style.overflowY = targetH > maxH ? 'auto' : 'hidden';
       if (targetH > maxH) {
         if (isAtBottom) {
           el.scrollTop = el.scrollHeight;
@@ -1333,9 +1091,7 @@
       const targetState = show !== undefined ? show : !isCurrentlyOpen;
       hideTooltip();
       if (targetState) {
-        titlePreview.textContent = getPageCapture().title;
-        titlePreview.href = window.location.href;
-        titlePreview.title = document.title;
+        updatePreview();
         restoreDraftIfPresent();
         card.classList.add('active');
         mainBtn.classList.add('recording');
@@ -1376,7 +1132,7 @@
         toggleCard(false);
       } catch (err) {
         console.error('[PageTrace] 保存失败:', err);
-        titlePreview.textContent = err.message;
+        showCaptureError(err.message);
         saveDraft(textarea.value);
         showButtonStatus('error');
       } finally {
@@ -1400,7 +1156,7 @@
         toggleCard(false);
       } catch (e) {
         console.error('[PageTrace] 复制失败:', e);
-        titlePreview.textContent = e.message;
+        showCaptureError(e.message);
         showButtonStatus('error');
       }
     }
@@ -1422,7 +1178,7 @@
       } catch (err) {
         console.error('[PageTrace] 保存失败:', err);
         toggleCard(true);
-        titlePreview.textContent = err.message;
+        showCaptureError(err.message);
         showButtonStatus('error');
       }
     }
@@ -1430,6 +1186,13 @@
     // 鼠标悬停提示框事件（悬停 1.8 秒后显示）
     mainBtn.addEventListener('mouseenter', startTooltipTimer);
     mainBtn.addEventListener('mouseleave', hideTooltip);
+    mainBtn.addEventListener('focus', () => {
+      if (mainBtn.matches(':focus-visible')) startTooltipTimer();
+    });
+    mainBtn.addEventListener('blur', hideTooltip);
+    mainBtn.addEventListener('keydown', e => {
+      if (e.key === 'Escape') hideTooltip();
+    });
 
     // 主按钮点击事件：
     // 鼠标左键：快速复制当前网页标题与网址 (Title + URL) 到剪贴板

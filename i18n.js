@@ -153,6 +153,8 @@
     "笔记尚未加载完整，请稍后再复制全部结果": "Notes are still loading. Wait before copying all results.",
     "当前离线，速记草稿已保留。请联网后再保存到云端。": "You are offline. Your draft is kept here; reconnect to save it to the cloud.",
     "请先登录账号以保存速记": "Sign in to save a note",
+    "登录后才能保存到云端。刷新页面会清除未提交的草稿。": "Sign in to save to the cloud. Reloading clears this unsaved draft.",
+    "复制草稿": "Copy draft",
     "标题、链接和速记备注不能同时为空": "Enter a title, link or memo",
     "账号已切换，请重新保存": "The account changed. Save again.",
     "账号或笔记已切换，请重新保存": "The account or note changed. Save again.",

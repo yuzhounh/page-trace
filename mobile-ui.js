@@ -139,7 +139,7 @@
   top.id = 'ptTop';
   top.className = 'pt-top';
   top.innerHTML = `<div class="pt-bar"><div class="pt-titlewrap"><div class="pt-title" id="ptTitle"></div><div class="pt-status" id="ptStatus"></div></div>` +
-    `<button type="button" class="pt-iconbtn" id="ptMenuBtn" aria-label="菜单">${svg('menu')}</button></div>` +
+    `<button type="button" class="pt-iconbtn" id="ptMenuBtn" aria-label="菜单" aria-controls="ptMenu" aria-expanded="false">${svg('menu')}</button></div>` +
     `<label class="pt-search">${svg('search', 20)}<input id="ptSearch" type="text" inputmode="search" enterkeyhint="search" placeholder="搜索全部笔记" autocomplete="off" aria-label="搜索笔记">` +
     `<button type="button" class="pt-clear" id="ptSearchClear" aria-label="清除搜索">${svg('close', 18)}</button></label>`;
   document.body.prepend(top);
@@ -222,6 +222,7 @@
   menu.id = 'ptMenu';
   menu.className = 'pt-menu';
   menu.setAttribute('role', 'dialog');
+  menu.setAttribute('aria-modal', 'true');
   menu.setAttribute('aria-label', '笔记与设置');
   document.body.append(menu);
 
@@ -232,8 +233,8 @@
   };
   const rowHtml = (action, icon, label, { on = false, count = null, value = null, data = '' } = {}) =>
     `<button type="button" class="pt-row${on ? ' on' : ''}" data-action="${action}" ${data}>${svg(icon)}<span class="pt-row-label">${label}</span>` +
-    `${value !== null ? `<span class="pt-row-count">${value}</span>` : (count !== null ? `<span class="pt-row-count">${count}</span>` : '')}</button>`;
-  let versionText = '';
+    `${value !== null ? `<span class="pt-row-count">${value}</span>` : (count > 0 ? `<span class="pt-row-count">${count}</span>` : '')}</button>`;
+  let versionText = window.PageTraceVersion || '';
   let menuScrollTop = 0;
   let pickData = { year: [], month: [] };
   function renderMenu() {
@@ -276,11 +277,6 @@
     const themeCurrent = isEn ? (dark ? 'Dark' : 'Light') : (dark ? '深色' : '浅色');
     const langLabel = isEn ? 'Language' : '界面语言';
     const langCurrent = isEn ? 'English' : '简体中文';
-    html += `<div class="pt-group">` +
-      (s.user ? rowHtml('copy-all', 'copy', t('复制笔记')) : '') +
-      rowHtml('doc', 'book', t('使用说明')) +
-      rowHtml('language', 'language', langLabel, { value: langCurrent }) +
-      rowHtml('theme', dark ? 'moon' : 'sun', themeLabel, { value: themeCurrent }) + `</div>`;
     if (s.user) {
       const name = s.user.displayName || s.user.email || 'Google 用户';
       html += `<div class="pt-group"><div class="pt-account">${svg('user')}<span class="pt-account-name" id="ptAccName"></span><span class="pt-account-mail" id="ptAccMail"></span>` +
@@ -288,10 +284,17 @@
     } else {
       html += `<div class="pt-group">${rowHtml('login', 'login', '登录')}</div>`;
     }
-    html += `</div><div class="pt-footer">${LOGO}<div class="pt-footer-text">PageTrace${versionText ? ' ' + versionText : ''}</div></div>`;
+    html += `<div class="pt-group">` +
+      (s.user ? rowHtml('copy-all', 'copy', t('复制笔记')) : '') +
+      rowHtml('language', 'language', langLabel, { value: langCurrent }) +
+      rowHtml('theme', dark ? 'moon' : 'sun', themeLabel, { value: themeCurrent }) +
+      rowHtml('doc', 'book', t('使用说明')) + `</div>`;
+    html += `<div class="pt-footer">${LOGO}<div class="pt-footer-text">PageTrace${versionText ? ' ' + versionText : ''}</div></div></div>`;
     const keepScroll = menu.classList.contains('show') ? menu.querySelector('.pt-menu-body')?.scrollTop || 0 : menuScrollTop;
     menuScrollTop = keepScroll;
+    const active = menu.contains(document.activeElement) ? document.activeElement.dataset : null;
     menu.innerHTML = html;
+    if (active) focusMenuAction(active.action, active.pick);
     menu.querySelector('.pt-menu-body').scrollTop = keepScroll;
     if (s.user) {
       const name = s.user.displayName || s.user.email || 'Google 用户';
@@ -301,6 +304,7 @@
     }
   }
   async function loadVersion() {
+    if (versionText) return;
     if (window.PageTraceVersion) { versionText = String(window.PageTraceVersion); return; }
     try {
       const response = await fetch('VERSION', { cache: 'no-store' });
@@ -309,6 +313,34 @@
     } catch (_) { /* offline: show the name only */ }
   }
   let menuLayer = null;
+  function focusMenuAction(action = 'close', pick) {
+    if (!menuLayer) return;
+    const target = [...menu.querySelectorAll('button[data-action]')].find(button =>
+      button.dataset.action === action && (!pick || button.dataset.pick === pick));
+    (target || menu.querySelector('[data-action="close"]')).focus({ preventScroll: true });
+  }
+  // Help and trash are sibling overlays managed by the touch back stack.
+  const background = [top, document.querySelector('body > .container')].filter(Boolean);
+  menu.addEventListener('keydown', event => {
+    if (touchUI.layers.at(-1) !== menuLayer || event.isComposing) return;
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      const picker = menu.querySelector('.pt-select.open');
+      if (picker) {
+        closePop();
+        picker.classList.remove('open');
+        picker.focus();
+      } else closeMenu();
+    }
+    if (event.key !== 'Tab') return;
+    const buttons = [...menu.querySelectorAll('button:not(:disabled)')].filter(b => b.getClientRects().length);
+    const first = buttons[0], last = buttons.at(-1);
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  });
   function openMenu() {
     if (menu.classList.contains('show')) return;
     renderMenu();
@@ -317,15 +349,22 @@
     root.classList.add('pt-menu-open');
     menuLayer = () => closeMenu();
     touchUI.layers.push(menuLayer);
+    ptMenuBtn.setAttribute('aria-expanded', 'true');
+    background.forEach(el => { el.inert = true; });
+    focusMenuAction();
     loadVersion().then(() => { if (menu.classList.contains('show')) renderMenu(); });
   }
   function closeMenu() {
-    if (menu.classList.contains('show')) menuScrollTop = menu.querySelector('.pt-menu-body')?.scrollTop || 0;
+    if (!menuLayer) return;
+    menuScrollTop = menu.querySelector('.pt-menu-body')?.scrollTop || 0;
     menu.classList.remove('show');
     root.classList.remove('pt-menu-open');
     const i = touchUI.layers.indexOf(menuLayer);
     if (i >= 0) touchUI.layers.splice(i, 1);
     menuLayer = null;
+    background.forEach(el => { el.inert = false; });
+    ptMenuBtn.setAttribute('aria-expanded', 'false');
+    ptMenuBtn.focus({ preventScroll: true });
   }
   function leaveSearch() {
     if (state().keyword.trim()) { ptSearch.value = ''; setSearch(''); }
@@ -516,7 +555,7 @@
   });
 
   window.PageTraceMobile = {
-    select: enterSelect, exitSelect, openMenu, closeMenu, refresh,
+    select: enterSelect, exitSelect, openMenu, closeMenu, focusMenuAction, refresh,
     settleReadingLayout() {
       layoutPreviewDomains();
       lastY = window.scrollY;

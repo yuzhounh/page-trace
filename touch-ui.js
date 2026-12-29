@@ -267,9 +267,10 @@
       if (list && !localStorage.getItem('pagetrace_longpress_hint')) {
         const watcher = new MutationObserver(() => {
           if (!list.querySelector('.note-item-row[data-id]')) return;
+          if (document.querySelector('#editModal.show, #createModal.show')) return;
           watcher.disconnect();
           localStorage.setItem('pagetrace_longpress_hint', '1');
-          if (typeof showUndoToast === 'function') showUndoToast('长按笔记可多选、复制、删除', null, 4500, '👆');
+          if (typeof showUndoToast === 'function') showUndoToast('长按笔记可多选、复制、删除', null, 4500, '👆', 'longpress-hint');
         });
         watcher.observe(list, { childList: true, subtree: true });
       }

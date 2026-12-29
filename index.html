@@ -497,11 +497,15 @@
       vertical-align: middle;
     }
 
+    /* 英文月份显示全名，年月列与卡片之间仍保留 24px 的时间线间距。 */
+    :root { --month-label-width: 76px; }
+    :root:lang(en) { --month-label-width: 116px; }
+
     /* 顶部内联搜索栏（即输即见，实时过滤） */
     .search-bar-container {
       display: none;
       margin-bottom: 18px;
-      margin-left: 100px;
+      margin-left: calc(var(--month-label-width) + 24px);
       background: var(--card-bg);
       border: 1px solid var(--border);
       border-radius: 12px;
@@ -598,146 +602,79 @@
       color: var(--text);
     }
 
-    /* 月份/年份导航工具条（参考标准时间轴设计） */
+    /* 年月筛选与月卡共用左边线 */
     .month-nav-bar {
       display: none;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 24px;
-      margin-left: 100px;
-      padding: 7px 12px;
+      margin: 0 0 14px calc(var(--month-label-width) + 24px);
+      padding: 6px 10px;
       background: var(--card-bg);
       border: 1px solid var(--border);
       border-radius: 12px;
-      box-shadow: var(--card-shadow);
       user-select: none;
-      transition: all 0.2s ease;
+      font-variant-numeric: tabular-nums;
     }
-    .month-nav-bar.show {
-      display: flex;
-    }
-    .month-nav-left {
+    .month-nav-bar.show, .month-nav-left, .nav-month-wrap, .month-nav-right {
       display: flex;
       align-items: center;
-      gap: 12px;
     }
-    .nav-month-wrap {
-      display: flex;
-      align-items: center;
-      gap: 3px;
+    .month-nav-left { gap: 12px; }
+    .nav-month-wrap { gap: 4px; }
+    .nav-selector-wrap { position: relative; }
+    .month-nav-bar button {
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
     }
-    .nav-selector-wrap {
-      position: relative;
-    }
-    .nav-pill-btn {
+    .nav-pill-btn, .nav-arrow-btn, .nav-today-btn, .nav-action-btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 6px;
-      height: 30px;
-      padding: 0 11px;
-      box-sizing: border-box;
+      min-height: 32px;
+      padding: 4px 10px;
+      border: 1px solid transparent;
       border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--pill-bg);
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text);
-      cursor: pointer;
-      transition: all 0.15s ease;
-      line-height: 28px;
+      background: transparent;
+      white-space: nowrap;
+      color: var(--text-muted);
+      transition: background-color .15s, color .15s, border-color .15s;
     }
-    .nav-pill-btn:hover {
-      background: var(--item-hover-bg);
+    .month-nav-bar .nav-pill-btn {
+      font-weight: 600;
+      color: var(--text);
+      background: var(--pill-bg);
       border-color: var(--border);
     }
     .nav-pill-btn svg {
+      width: 14px;
+      height: 14px;
       color: var(--text-muted);
-      transition: transform 0.15s ease;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
-    .nav-arrow-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 28px;
-      height: 30px;
-      box-sizing: border-box;
-      border-radius: 6px;
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      cursor: pointer;
-      transition: all 0.15s ease;
-      padding: 0;
-    }
-    .nav-arrow-btn:hover:not(:disabled) {
-      background: var(--item-hover-bg);
-      color: var(--text);
-    }
-    .nav-arrow-btn:disabled {
-      opacity: 0.25;
-      cursor: not-allowed;
-    }
-    .month-nav-right {
-      display: flex;
-      align-items: center;
-    }
-    .nav-today-btn,
-    .nav-action-btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      height: 30px;
-      padding: 0 13px;
-      box-sizing: border-box;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--pill-bg);
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text);
-      cursor: pointer;
-      transition: all 0.15s ease;
-      line-height: 28px;
-    }
-    .nav-today-btn:hover,
-    .nav-action-btn:hover {
-      background: var(--item-hover-bg);
+    .nav-selector-wrap.open .nav-pill-btn {
       border-color: var(--primary);
-      color: var(--primary);
-    }
-    .nav-action-btn {
-      opacity: 0;
-      pointer-events: none;
-    }
-    .nav-action-btn[data-copying="true"],
-    .month-nav-bar:hover .nav-action-btn,
-    .month-nav-bar:focus-within .nav-action-btn,
-    .nav-action-btn:focus {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .nav-action-btn[data-copying="true"] {
-      color: #10b981;
-      border-color: #10b981;
-    }
-    @media (hover: none) {
-      .nav-action-btn {
-        opacity: 1;
-        pointer-events: auto;
-      }
-    }
-    .nav-today-btn.active {
-      color: var(--primary);
+      color: var(--badge-text);
       background: var(--badge-bg);
-      border-color: var(--primary);
-      font-weight: 600;
     }
-    .nav-today-btn.active:hover {
+    .nav-selector-wrap.open svg { transform: rotate(180deg); color: inherit; }
+    #monthSelectorBtn { min-width: 78px; justify-content: space-between; }
+    .nav-arrow-btn { min-width: 32px; padding: 0; }
+    .nav-arrow-btn svg { width: 17px; height: 17px; }
+    .month-nav-bar button:disabled { opacity: .45; cursor: not-allowed; }
+    .nav-today-btn { color: var(--text); }
+    .nav-today-btn.active,
+    .month-nav-bar button:not(:disabled):hover {
       background: var(--badge-bg);
-      color: var(--primary-hover);
-      border-color: var(--primary-hover);
+      color: var(--badge-text);
+    }
+    .nav-action-btn[data-copying="true"] { color: #10b981; }
+    :is(.month-nav-bar, .note-item-row, #editModal) :is(button, a):focus-visible {
+      outline: 2px solid var(--primary-hover);
+      outline-offset: 2px;
     }
     .nav-dropdown-menu {
       display: none;
@@ -766,39 +703,29 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 7px 10px;
-      font-size: 13px;
-      white-space: nowrap;
+      width: 100%;
+      gap: 18px;
+      padding: 8px 10px;
+      border: 0;
       border-radius: 6px;
-      color: var(--text);
-      cursor: pointer;
-      transition: background 0.12s;
-    }
-    .nav-dropdown-item:hover {
-      background: var(--item-hover-bg);
+      white-space: nowrap;
+      background: transparent;
       color: var(--text);
     }
-    .nav-dropdown-item.active {
-      background: rgba(100, 116, 139, 0.12);
-      color: var(--text);
+    .month-nav-bar .nav-dropdown-item:focus-visible { outline-offset: -2px; }
+    .month-nav-bar .nav-dropdown-item.active {
+      background: var(--badge-bg);
+      color: var(--badge-text);
       font-weight: 600;
-    }
-    [data-theme="dark"] .nav-dropdown-item.active {
-      background: rgba(148, 163, 184, 0.16);
+      box-shadow: inset 3px 0 var(--primary);
     }
     .nav-count-badge {
-      display: inline-block;
-      padding: 1px 7px;
-      border-radius: 999px;
-      background: rgba(100, 116, 139, 0.12);
-      font-size: 11px;
-      font-weight: 500;
+      font-size: 12px;
+      font-weight: 400;
       color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
     }
-    [data-theme="dark"] .nav-count-badge {
-      background: rgba(148, 163, 184, 0.16);
-    }
+    .nav-dropdown-item.active .nav-count-badge { color: inherit; }
 
     /* 无限滚动加载指示与触底提示 */
     .infinite-scroll-sentinel {
@@ -839,7 +766,7 @@
       width: 100%;
       display: flex;
       flex-direction: column;
-      gap: 28px;
+      gap: 24px;
     }
     .month-block {
       display: flex;
@@ -847,9 +774,10 @@
       align-items: flex-start;
     }
     .month-date-col {
-      width: 76px;
+      width: var(--month-label-width);
       text-align: center;
-      padding-top: 10px;
+      padding-top: 14px;
+      font-variant-numeric: tabular-nums;
       color: var(--text-muted);
       user-select: none;
       flex-shrink: 0;
@@ -866,21 +794,13 @@
       font-weight: 700;
       color: var(--text);
       line-height: 1.25;
-      margin: 2px 0 4px;
+      margin: 3px 0 5px;
     }
     .month-date-count {
-      display: inline-block;
-      white-space: nowrap;
-      font-size: 11px;
+      font-size: 12px;
       color: var(--text-muted);
-      background: rgba(100, 116, 139, 0.12);
-      padding: 1.5px 8px;
-      border-radius: 999px;
-      font-weight: 500;
-      line-height: 1.35;
-    }
-    [data-theme="dark"] .month-date-count {
-      background: rgba(148, 163, 184, 0.16);
+      line-height: 1.45;
+      overflow-wrap: anywhere;
     }
 
     .month-card {
@@ -891,18 +811,13 @@
       border-radius: 14px;
       box-shadow: var(--card-shadow);
       overflow: visible;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-    .month-card:hover {
-      border-color: var(--card-hover-border);
-      box-shadow: var(--card-hover-shadow);
     }
     .month-notes-container {
       display: flex;
       flex-direction: column;
     }
     .note-item-row {
-      padding: 12px 18px;
+      padding: 14px 18px 10px;
       display: flex;
       flex-direction: column;
       border-bottom: 1px solid var(--divider);
@@ -918,7 +833,7 @@
       border-bottom-left-radius: 13px;
       border-bottom-right-radius: 13px;
     }
-    .note-item-row:hover {
+    html:not(.is-touch) .note-item-row:is(:hover, :focus-within, :has(.note-menu-dropdown.show)) {
       background-color: var(--item-hover-bg);
     }
     .note-item-row:has(.note-menu-dropdown.show) {
@@ -932,14 +847,9 @@
       width: 100%;
       min-height: 24px;
     }
-    .note-header.no-title {
-      justify-content: flex-end;
-      min-height: 0;
-      position: absolute;
-      top: 12px;
-      right: 18px;
-      width: auto;
-      z-index: 2;
+    html:not(.is-touch) .note-header.no-title { display: none; }
+    html:not(.is-touch) .note-header.no-title + :is(.note-plain-content, .note-quote) {
+      margin-top: 0;
     }
     .note-title {
       display: block;
@@ -954,6 +864,19 @@
       text-decoration: none;
       word-break: break-word;
       line-height: 1.4;
+    }
+    html:not(.is-touch) .note-title {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+    }
+    html:not(.is-touch) .note-title:focus-visible,
+    html:not(.is-touch) .note-item-row:has(.is-expanded) .note-title {
+      display: block;
     }
     a.note-title:hover {
       color: var(--primary);
@@ -975,13 +898,18 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
+    html:not(.is-touch) .note-body .note-preview {
+      color: color-mix(in srgb, var(--text) 44%, var(--text-muted));
+      line-height: 1.6;
+    }
     .note-expand-btn {
       align-self: flex-end;
       display: inline-flex;
       align-items: center;
       gap: 6px;
       margin-top: 5px;
-      padding: 0;
+      min-height: 28px;
+      padding: 0 4px;
       border: 0;
       background: transparent;
       color: var(--text-muted);
@@ -1002,104 +930,69 @@
       color: color-mix(in srgb, var(--text-muted) 80%, var(--primary));
       text-decoration: none;
     }
-    .note-item-row:has(.note-header.no-title) .note-plain-content:first-of-type,
-    .note-item-row:has(.note-header.no-title) .note-quote:first-of-type {
-      margin-top: 0;
-    }
     .note-meta {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      width: 100%;
-      box-sizing: border-box;
-      margin-top: 7px;
-      font-size: 11px;
-      line-height: 1.35;
+      gap: 10px;
+      min-width: 0;
+      margin-top: 5px;
+      font-size: 12px;
+      line-height: 1.4;
       color: var(--text-muted);
+    }
+    .note-header-time, .note-preview-domain-spacer, .note-preview-domain { display: none; }
+    .note-meta time, .note-header-time, .note-menu-meta {
+      flex: none;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
     .note-meta-domain {
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      padding: 0;
-      background: transparent;
-      color: var(--text-muted);
-      font-weight: 400;
     }
-    .note-header-time, .note-preview-domain-spacer, .note-preview-domain { display: none; }
-    .note-meta time {
-      flex-shrink: 0;
-      margin-left: auto;
-    }
-    @media (max-width: 768px) {
-      .note-title {
-        max-width: 100%;
-      }
+    html:not(.is-touch) .note-meta time + .note-meta-domain {
+      padding-left: 10px;
+      border-left: 1px solid var(--card-hover-border);
     }
     .note-side-col {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex-shrink: 0;
+      gap: 4px;
+      flex: none;
       position: relative;
-      padding-top: 0;
-      height: 21px;
+      margin-left: auto;
+      margin-right: -5px;
     }
-    .note-action-btn,
-    .note-more-btn {
+    .note-action-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 24px;
-      height: 24px;
+      min-width: 28px;
+      min-height: 28px;
       padding: 0;
       border: none;
-      border-radius: 6px;
+      border-radius: 7px;
       background: transparent;
       color: var(--text-muted);
       cursor: pointer;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.15s ease, background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
-      line-height: 1;
-      flex-shrink: 0;
+      transition: opacity .15s, background-color .15s, color .15s;
     }
-    .note-action-btn[data-copying="true"],
-    .note-item-row:hover .note-action-btn,
-    .note-item-row:focus-within .note-action-btn,
-    .note-item-row:has(.note-menu-dropdown.show) .note-action-btn,
-    .note-item-row:hover .note-more-btn,
-    .note-item-row:focus-within .note-more-btn,
-    .note-item-row:has(.note-menu-dropdown.show) .note-more-btn {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .note-action-btn[data-copying="true"] {
-      color: #10b981;
-    }
-    .note-action-btn:hover,
-    .note-more-btn:hover {
-      background: #f1f5f9;
-      color: var(--text);
-    }
-    [data-theme="dark"] .note-action-btn:hover,
-    [data-theme="dark"] .note-more-btn:hover {
-      background: rgba(255, 255, 255, 0.12);
-      color: var(--text);
-    }
-    .note-action-btn:active,
-    .note-more-btn:active {
-      transform: scale(0.92);
-    }
-    @media (hover: none) {
-      .note-action-btn,
-      .note-more-btn {
-        opacity: 1;
-        pointer-events: auto;
+    .note-action-btn svg, .note-menu-item svg { width: 16px; height: 16px; }
+    .note-more-btn svg { width: 18px; height: 18px; }
+    @media (hover: hover) and (pointer: fine) {
+      html:not(.is-touch) .note-item-row:not(:hover, :focus-within, :has(.note-menu-dropdown.show))
+        .note-action-btn:not([data-copying="true"]) {
+        opacity: 0;
+        pointer-events: none;
       }
     }
+    .note-action-btn:is(:hover, :focus-visible, [aria-expanded="true"]) {
+      background: var(--badge-bg);
+      color: var(--badge-text);
+    }
+    .note-action-btn[data-copying="true"] { color: #10b981; }
     .note-menu-dropdown {
       position: absolute;
       top: calc(100% + 6px);
@@ -1115,6 +1008,7 @@
       flex-direction: column;
       gap: 2px;
     }
+    .note-menu-dropdown.open-above { top: auto; bottom: calc(100% + 6px); }
     .note-menu-dropdown.show {
       display: flex;
     }
@@ -1140,7 +1034,7 @@
       color: var(--primary);
     }
     .note-menu-item.delete {
-      color: #ef4444;
+      color: var(--danger-hover);
     }
     .note-menu-item.delete:hover {
       background: rgba(239, 68, 68, 0.12);
@@ -1157,7 +1051,7 @@
       border-top: 1px solid var(--divider);
       margin-top: 4px;
       padding: 8px 10px 4px;
-      font-size: 11px;
+      font-size: 12px;
       color: var(--text-muted);
       line-height: 1.6;
       white-space: nowrap;
@@ -1176,10 +1070,6 @@
     .skeleton-block {
       pointer-events: none;
       user-select: none;
-    }
-    .skeleton-block .month-card:hover {
-      border-color: var(--border);
-      box-shadow: var(--card-shadow);
     }
     .skeleton-item-row:hover {
       background-color: transparent !important;
@@ -1307,6 +1197,26 @@
       gap: 10px;
       border-radius: 14px;
     }
+    #guestDraft:not([hidden]) {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    #copyGuestDraft {
+      flex: none;
+      min-height: 42px;
+      padding: 6px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font: inherit;
+      cursor: pointer;
+    }
+    #copyGuestDraft:disabled { opacity: .6; cursor: default; }
     #createModal .modal-title {
       font-size: 15px;
     }
@@ -1415,8 +1325,51 @@
       border-color: transparent;
       box-shadow: none;
     }
-    #editNote {
-      max-height: 320px;
+    #editModal .modal-card {
+      width: 560px;
+      gap: 12px;
+      padding: 16px 22px 20px;
+      overscroll-behavior: contain;
+    }
+    #editModal .modal-card > * { flex: none; }
+    #editModal .form-label { font-size: 13px; }
+    #editModal .form-label[for="editNote"] { color: var(--text); font-weight: 600; }
+    #editModal .form-input { padding: 9px 12px; line-height: 1.5; }
+    #editModal #editNote { padding: 12px; line-height: 1.6; }
+    #editModal .input-action-row {
+      padding: 8px 10px;
+      border-top: 1px solid var(--divider);
+    }
+    .edit-shortcuts {
+      color: var(--text-muted);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .edit-shortcuts kbd { font: inherit; font-weight: 500; }
+    #btnSaveEdit {
+      width: auto;
+      height: auto;
+      min-width: 104px;
+      min-height: 36px;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 8px;
+      font: inherit;
+      font-weight: 600;
+      background: #2563eb;
+      transition: background-color .15s;
+    }
+    #btnSaveEdit:hover:not(:disabled) { background: #1d4ed8; }
+    #btnSaveEdit:is(:hover, :active) { transform: none; }
+    @media (max-width: 520px), (pointer: coarse) {
+      .edit-shortcuts { display: none; }
+      #btnSaveEdit { min-height: 44px; }
+    }
+    @media (forced-colors: active) {
+      #editModal input:focus-visible, #editModal .create-input-wrap:focus-within {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+      }
     }
     #createNoteInput::-webkit-scrollbar,
     #editNote::-webkit-scrollbar {
@@ -1878,58 +1831,27 @@
       .month-nav-bar {
         margin-left: 0;
         padding: 6px 8px;
-        margin-bottom: 16px;
-        gap: 6px;
-        align-items: center;
-        flex-wrap: nowrap;
-        /* overflow must stay visible: the year/month dropdowns hang below the bar and would be clipped */
+        margin-bottom: 12px;
+        gap: 8px;
+        flex-wrap: wrap;
       }
-      .month-nav-left {
-        gap: 6px;
-        align-items: center;
-        flex-shrink: 0;
+      .month-nav-left, .nav-month-wrap { gap: 8px; }
+      .month-nav-left { flex-wrap: wrap; }
+      .month-nav-right { margin-left: auto; }
+      .nav-pill-btn, .nav-today-btn, .nav-action-btn, .nav-arrow-btn, .nav-dropdown-item {
+        min-width: 40px;
+        min-height: 40px;
+        padding-inline: 8px;
       }
-      .month-nav-right {
-        display: flex;
-        align-items: center;
-        flex-shrink: 0;
-      }
-      .nav-month-wrap {
-        gap: 2px;
-        align-items: center;
-        flex-shrink: 0;
-      }
-      .nav-pill-btn,
-      .nav-today-btn,
-      .nav-action-btn {
-        height: 28px !important;
-        min-height: 28px !important;
-        max-height: 28px !important;
-        padding: 0 9px !important;
-        font-size: 12px !important;
-        line-height: 26px !important;
-        box-sizing: border-box !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-      }
-      .nav-pill-btn {
-        gap: 4px !important;
-      }
-      .nav-arrow-btn {
-        width: 24px !important;
-        height: 28px !important;
-        min-height: 28px !important;
-        max-height: 28px !important;
-        padding: 0 !important;
-        box-sizing: border-box !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-      }
-      .nav-dropdown-menu {
-        min-width: 150px;
-        width: max-content;
+      .nav-dropdown-menu { width: max-content; }
+      .nav-dropdown-item + .nav-dropdown-item { margin-top: 8px; }
+      @media (max-width: 540px) {
+        .month-nav-bar.show { display: grid; grid-template-columns: auto 1fr; }
+        .month-nav-left { display: contents; }
+        .nav-month-wrap, .month-nav-right { justify-self: end; }
+        .nav-pill-btn { padding-inline: 6px; gap: 3px; }
+        .month-nav-bar button { font-size: 12px; }
+        .nav-month-wrap { flex-wrap: wrap; justify-content: flex-end; }
       }
 
       /* 3. 时间线布局：由双列改为单列满宽流式 + 吸顶月份分组标头 */
@@ -1980,22 +1902,8 @@
         padding: 12px 14px;
         gap: 0;
       }
-      .note-header {
-        min-height: 28px;
-        gap: 8px;
-      }
-      .note-header.no-title {
-        top: 10px;
-        right: 14px;
-      }
-      .note-title {
-        font-size: 15px;
-        max-width: calc(100% - 32px);
-      }
-      .note-side-col {
-        height: 28px;
-        gap: 0;
-      }
+      .note-header { gap: 8px; }
+      .note-side-col { gap: 0; }
       /* 手机端收纳复制与编辑至「···」下拉菜单 */
       .note-side-col .note-copy-btn,
       .note-side-col .note-edit-btn,
@@ -2007,56 +1915,21 @@
       .note-menu-dropdown .note-menu-item.edit {
         display: flex !important;
       }
-      /* 手机端注释与卡片等宽，不为右侧按钮预留空白 */
-      .note-quote {
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-        margin-top: 5px;
-        padding-left: 0;
-        padding-right: 0 !important;
-        margin-right: 0 !important;
-        font-size: 14px;
-        line-height: 1.5 !important;
-      }
-      .note-plain-content {
-        width: 100% !important;
-        max-width: 100% !important;
-        box-sizing: border-box !important;
-        padding-right: 0 !important;
-        margin-right: 0 !important;
-        font-size: 14px;
-        line-height: 1.5 !important;
-      }
-      .note-item-row:has(.note-header.no-title) .note-plain-content:first-of-type,
-      .note-item-row:has(.note-header.no-title) .note-quote:first-of-type {
-        padding-right: 36px !important;
-      }
+      .note-quote, .note-plain-content { margin-top: 5px; }
       /* 手机端不再单独占一行放“展开/收起”按钮：点击备注正文即可展开，再点一次收起 */
       .note-expand-btn {
         display: none !important;
       }
-      .note-meta {
-        width: 100%;
-        margin-top: 6px;
-        gap: 8px;
-      }
-      .note-action-btn,
+      .note-meta { gap: 8px; }
       .note-more-btn {
-        width: 28px !important;
-        height: 28px !important;
-        min-width: 28px !important;
-        min-height: 28px !important;
-        opacity: 1 !important;
-        pointer-events: auto !important;
-        border-radius: 6px;
+        min-width: 40px;
+        min-height: 40px;
       }
-      .note-menu-dropdown {
-        top: calc(100% + 8px);
-      }
+      .note-menu-dropdown { gap: 8px; }
       .note-menu-item {
+        min-height: 40px;
         padding: 9px 12px;
-        font-size: 13.5px;
+        font-size: 14px;
       }
 
       /* 5. 弹窗针对触屏与键盘的响应式适配 */
@@ -2115,8 +1988,15 @@
         padding: 10px 14px;
       }
 
-      /* 7. 移动端右下角 FAB 悬浮新建速记按钮 */
-      .mobile-fab-btn {
+      /* 窄屏鼠标布局沿用顶栏入口，给笔记右侧的更多按钮留出点击空间。 */
+      html:not(.is-touch) .header-actions { gap: 8px; }
+      html:not(.is-touch) #openCreateBtn {
+        display: inline-flex !important;
+        flex: none;
+        min-width: 40px;
+        min-height: 40px;
+      }
+      html.is-touch .mobile-fab-btn {
         display: flex;
         align-items: center;
         justify-content: center;
@@ -2135,7 +2015,7 @@
         transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease;
         -webkit-tap-highlight-color: transparent;
       }
-      .mobile-fab-btn:active {
+      html.is-touch .mobile-fab-btn:active {
         transform: scale(0.92);
         background: var(--primary-hover);
       }
@@ -2154,6 +2034,11 @@
       .header-btn > span:not(.kbd-hint) {
         display: none;
       }
+      #openCreateBtn {
+        padding: 0;
+        border-radius: 50%;
+      }
+      #openCreateBtn svg { width: 20px; height: 20px; }
       .avatar-btn {
         width: 32px;
         height: 32px;
@@ -2675,6 +2560,8 @@
       transition: all .15s ease;
       box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
     }
+    [data-theme="dark"] .welcome-feature-badge { color: var(--badge-text); }
+    [data-theme="dark"] .welcome-login-btn { color: #0b1426; }
     .welcome-login-btn:hover {
       background: var(--primary-hover);
       border-color: var(--primary-hover);
@@ -2802,7 +2689,7 @@
           <span class="kbd-hint"><span>/</span></span>
         </button>
 
-        <button class="header-btn" id="openCreateBtn" title="新建速记" style="display:none">
+        <button class="header-btn" id="openCreateBtn" aria-label="新建速记" title="新建速记" style="display:none">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
             <line x1="12" y1="5" x2="12" y2="19"></line>
             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -3017,7 +2904,7 @@
       <div class="month-nav-left">
         <!-- 年份选择器 -->
         <div class="nav-selector-wrap" id="yearSelectorWrap">
-          <button class="nav-pill-btn" id="yearSelectorBtn" title="点击选择年份">
+          <button class="nav-pill-btn" id="yearSelectorBtn" title="点击选择年份" aria-controls="yearDropdownMenu" aria-expanded="false">
             <span id="yearCurrentLabel">2026年</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
           </button>
@@ -3026,21 +2913,21 @@
 
         <!-- 月份切换组：< [ 10月 ⌵ ] > -->
         <div class="nav-month-wrap">
-          <button class="nav-arrow-btn" id="btnPrevMonth" title="上一个月">
+          <button class="nav-arrow-btn" id="btnPrevMonth" title="上一个月" aria-label="上一个月">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M15 18l-6-6 6-6"/>
             </svg>
           </button>
 
           <div class="nav-selector-wrap" id="monthSelectorWrap">
-            <button class="nav-pill-btn" id="monthSelectorBtn" title="点击选择月份">
+            <button class="nav-pill-btn" id="monthSelectorBtn" title="点击选择月份" aria-controls="monthDropdownMenu" aria-expanded="false">
               <span id="monthCurrentLabel">10月</span>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
             </button>
             <div class="nav-dropdown-menu" id="monthDropdownMenu"></div>
           </div>
 
-          <button class="nav-arrow-btn" id="btnNextMonth" title="下一个月">
+          <button class="nav-arrow-btn" id="btnNextMonth" title="下一个月" aria-label="下一个月">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M9 18l6-6-6-6"/>
             </svg>
@@ -3053,7 +2940,13 @@
 
       <!-- 右侧区域：批量复制当前筛选的笔记 -->
       <div class="month-nav-right">
-        <button class="nav-action-btn" id="btnCopyAllNotes" title="复制当前筛选的所有笔记">复制</button>
+        <button class="nav-action-btn" id="btnCopyAllNotes" title="复制当前筛选的所有笔记">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="8" y="8" width="13" height="13" rx="2"/>
+            <path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/>
+          </svg>
+          <span>复制</span>
+        </button>
       </div>
     </div>
 
@@ -3134,16 +3027,20 @@
           <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg></button>
       </div>
+      <div id="guestDraft" hidden>
+        <span id="guestDraftHint">登录后才能保存到云端。刷新页面会清除未提交的草稿。</span>
+        <button type="button" id="copyGuestDraft" disabled>复制草稿</button>
+      </div>
       <div class="form-group">
-        <label class="form-label">标题（可选）</label>
+        <label class="form-label" for="createTitle">标题（可选）</label>
         <input type="text" class="form-input" id="createTitle" placeholder="纯笔记可留空" />
       </div>
       <div class="form-group">
-        <label class="form-label">链接（可选）</label>
+        <label class="form-label" for="createUrl">链接（可选）</label>
         <input type="text" class="form-input" id="createUrl" placeholder="https://" />
       </div>
       <div class="form-group" style="margin-bottom: 0;">
-        <label class="form-label">速记备注</label>
+        <label class="form-label" for="createNoteInput">速记备注</label>
         <div class="create-input-wrap">
           <textarea class="form-input" id="createNoteInput" rows="4" placeholder="输入随手笔记 / 摘要 / 标签...&#10;支持 Markdown；行内公式 $x^2$，独立公式 $$x^2$$"></textarea>
           <div class="input-action-row">
@@ -3274,10 +3171,10 @@
   </section>
 
   <!-- 弹窗 3：编辑笔记弹窗 -->
-  <div class="modal-overlay" id="editModal">
+  <div class="modal-overlay" id="editModal" role="dialog" aria-modal="true" aria-labelledby="editHeading">
     <div class="modal-card">
       <div class="modal-header">
-        <div class="modal-title">
+        <div class="modal-title" id="editHeading">
           <span>编辑速记</span>
         </div>
         <button class="modal-close-x" id="closeEditModal" aria-label="关闭编辑窗口" title="关闭"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -3286,22 +3183,24 @@
         </svg></button>
       </div>
       <div class="form-group">
-        <label class="form-label">标题（可选）</label>
+        <label class="form-label" for="editTitle">标题（可选）</label>
         <input type="text" class="form-input" id="editTitle" />
       </div>
       <div class="form-group">
-        <label class="form-label">链接（可选）</label>
+        <label class="form-label" for="editUrl">链接（可选）</label>
         <input type="text" class="form-input" id="editUrl" />
       </div>
-      <div class="form-group" style="margin-bottom: 0;">
-        <label class="form-label">速记备注</label>
+      <div class="form-group">
+        <label class="form-label" for="editNote">速记备注</label>
         <div class="create-input-wrap">
           <textarea class="form-input" id="editNote" rows="4" placeholder="输入随手笔记 / 摘要 / 标签...&#10;支持 Markdown；行内公式 $x^2$，独立公式 $$x^2$$"></textarea>
           <div class="input-action-row">
-            <button class="input-send-btn" id="btnSaveEdit" title="保存更改 (Shift+Enter / Ctrl+Enter)">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 19V5M5 12l7-7 7 7"/>
+            <span class="edit-shortcuts"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> / <kbd>Shift</kbd> + <kbd>Enter</kbd></span>
+            <button class="input-send-btn" id="btnSaveEdit" aria-label="保存更改" title="保存更改 (Shift+Enter / Ctrl+Enter)">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m5 12 4 4L19 6"/>
               </svg>
+              <span>保存更改</span>
             </button>
           </div>
         </div>
@@ -4706,13 +4605,13 @@
         const count = savedCount ?? counts.get(`${year}/${month}`) ?? (allKnown ? 0 : null);
         return `<span class="nav-count-badge">${count === null ? '未加载' : count + ' 条'}</span>`;
       };
-      let years = `<div class="nav-dropdown-item ${selectedYear === 'all' ? 'active' : ''}" data-year="all"><span>全部年份</span>${badge('all', 'all')}</div>`;
-      for (let year = max; year >= min; year--) years += `<div class="nav-dropdown-item ${selectedYear === String(year) ? 'active' : ''}" data-year="${year}"><span>${year} 年</span>${badge(String(year), 'all')}</div>`;
+      let years = `<button type="button" class="nav-dropdown-item ${selectedYear === 'all' ? 'active' : ''}" data-year="all"><span>全部年份</span>${badge('all', 'all')}</button>`;
+      for (let year = max; year >= min; year--) years += `<button type="button" class="nav-dropdown-item ${selectedYear === String(year) ? 'active' : ''}" data-year="${year}"><span>${year} 年</span>${badge(String(year), 'all')}</button>`;
       yearDropdownMenu.innerHTML = years;
-      let months = `<div class="nav-dropdown-item ${selectedMonth === 'all' ? 'active' : ''}" data-month="all"><span>全部月份</span>${badge(selectedYear, 'all')}</div>`;
+      let months = `<button type="button" class="nav-dropdown-item ${selectedMonth === 'all' ? 'active' : ''}" data-month="all"><span>全部月份</span>${badge(selectedYear, 'all')}</button>`;
       for (let month = 12; month >= 1; month--) {
         const key = String(month).padStart(2, '0');
-        months += `<div class="nav-dropdown-item ${selectedMonth === key ? 'active' : ''}" data-month="${key}"><span>${month} 月</span>${badge(selectedYear, key)}</div>`;
+        months += `<button type="button" class="nav-dropdown-item ${selectedMonth === key ? 'active' : ''}" data-month="${key}"><span>${month} 月</span>${badge(selectedYear, key)}</button>`;
       }
       monthDropdownMenu.innerHTML = months;
       btnPrevMonth.disabled = false;
@@ -4732,15 +4631,13 @@
 
     function selectYear(year) {
       selectedYear = year;
-      yearDropdownMenu.classList.remove('show');
-      if (yearSelectorWrap) yearSelectorWrap.classList.remove('open');
+      setNavOpen(yearSelectorWrap, false);
       navigateToSelection();
     }
 
     function selectMonth(month) {
       selectedMonth = month;
-      monthDropdownMenu.classList.remove('show');
-      if (monthSelectorWrap) monthSelectorWrap.classList.remove('open');
+      setNavOpen(monthSelectorWrap, false);
       navigateToSelection();
     }
 
@@ -4966,6 +4863,9 @@
                   const storedTitle = getOptionalTitle(item.title);
                   const displayTitle = storedTitle || (safeUrl ? domain : '');
                   const titleParts = splitTitleBrand(displayTitle);
+                  const showDomain = domain && ![displayTitle, titleParts.brand].some(
+                    text => text.toLowerCase().replace(/^www\./, '') === domain.toLowerCase()
+                  );
                   const visibleNote = getVisibleNote(item);
                   const hasNoteBody = !!visibleNote.trim();
                   const canExpand = hasNoteBody;
@@ -4996,6 +4896,18 @@
                           </div>
                         `) : ''}
                         ${createdTimeStr ? `<time class="note-header-time" datetime="${createdD.toISOString()}">${escapeHtml(createdTimeStr)}</time>` : ''}
+                      </div>
+                      ${hasNoteBody ? `
+                        <div class="${safeUrl ? 'note-quote' : 'note-plain-content'} note-body ${isExpanded ? 'is-expanded' : 'is-collapsed'}" id="noteBody-${item.id}"><div class="note-preview">${showDomain ? `<span class="note-preview-domain-spacer" aria-hidden="true">&nbsp;</span><span class="note-preview-domain" title="${escapeHtml(domain)}"><span class="note-preview-domain-text">${escapeHtml(domain)}</span></span>` : ''}<span class="note-preview-text">${escapeHtml(PageTraceNotes.preview(visibleNote))}</span></div><div class="note-full">${PageTraceNotes.render(visibleNote)}</div></div>
+                      ` : (!displayTitle ? '<div class="note-plain-content">空白速记</div>' : '')}
+                      ${canExpand ? `
+                        <button class="note-expand-btn" type="button" onclick="toggleNoteExpanded(event, '${item.id}')" aria-controls="noteBody-${item.id}" aria-expanded="${isExpanded}">
+                          ${isExpanded ? '收起' : '展开'}
+                        </button>
+                      ` : ''}
+                      <div class="note-meta">
+                        ${createdTimeStr ? `<time datetime="${createdD.toISOString()}">${escapeHtml(createdTimeStr)}</time>` : ''}
+                        ${showDomain ? `<span class="note-meta-domain" title="${escapeHtml(domain)}">${escapeHtml(domain)}</span>` : ''}
                         <div class="note-side-col">
                           <button class="note-action-btn note-copy-btn" onclick="handleMenuCopy(event, '${item.id}')" title="复制" aria-label="复制">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -5009,7 +4921,7 @@
                               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                             </svg>
                           </button>
-                          <button class="note-action-btn note-more-btn" onclick="toggleNoteMenu(event, '${item.id}')" title="更多选项" aria-label="更多选项">
+                          <button class="note-action-btn note-more-btn" onclick="toggleNoteMenu(event, '${item.id}')" title="更多选项" aria-label="更多选项" aria-expanded="false" aria-controls="noteMenu-${item.id}">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
                               <circle cx="5" cy="12" r="2"></circle>
                               <circle cx="12" cy="12" r="2"></circle>
@@ -5038,27 +4950,15 @@
                               </svg>
                               <span>删除</span>
                             </button>
-                            <div class="note-menu-meta">
-                              ${createdTimeStr ? `<div>创建于 ${createdTimeStr}</div>` : ''}
-                              ${isModified ? `<div>编辑于 ${updatedTimeStr}</div>` : ''}
-                            </div>
+                            ${createdTimeStr ? `
+                              <div class="note-menu-meta">
+                                <div>创建于 ${createdTimeStr}</div>
+                                ${isModified ? `<div>编辑于 ${updatedTimeStr}</div>` : ''}
+                              </div>
+                            ` : ''}
                           </div>
                         </div>
                       </div>
-                      ${hasNoteBody ? `
-                        <div class="${safeUrl ? 'note-quote' : 'note-plain-content'} note-body ${isExpanded ? 'is-expanded' : 'is-collapsed'}" id="noteBody-${item.id}"><div class="note-preview">${domain ? `<span class="note-preview-domain-spacer" aria-hidden="true">&nbsp;</span><span class="note-preview-domain${storedTitle ? '' : ' domain-is-title'}" title="${escapeHtml(domain)}"><span class="note-preview-domain-text">${escapeHtml(domain)}</span></span>` : ''}<span class="note-preview-text">${escapeHtml(PageTraceNotes.preview(visibleNote))}</span></div><div class="note-full">${PageTraceNotes.render(visibleNote)}</div></div>
-                      ` : (!displayTitle ? '<div class="note-plain-content">空白速记</div>' : '')}
-                      ${canExpand ? `
-                        <button class="note-expand-btn" type="button" onclick="toggleNoteExpanded(event, '${item.id}')" aria-controls="noteBody-${item.id}" aria-expanded="${isExpanded}">
-                          ${isExpanded ? '收起' : '展开'}
-                        </button>
-                      ` : ''}
-                      ${(domain || createdTimeStr) ? `
-                        <div class="note-meta">
-                          ${domain ? `<span class="note-meta-domain${storedTitle ? '' : ' domain-is-title'}" title="${escapeHtml(domain)}">${escapeHtml(domain)}</span>` : ''}
-                          ${createdTimeStr ? `<time datetime="${createdD.toISOString()}">${escapeHtml(createdTimeStr)}</time>` : ''}
-                        </div>
-                      ` : ''}
                     </div>
                   `;
                 }).join('')}
@@ -5183,37 +5083,48 @@
       const over = menu.getBoundingClientRect().right - (window.innerWidth - 8);
       if (over > 0) menu.style.left = `${-over}px`;
     }
-    // 年份与月份下拉打开/切换
-    yearSelectorBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      monthDropdownMenu.classList.remove('show');
-      if (monthSelectorWrap) monthSelectorWrap.classList.remove('open');
-      const willShow = !yearDropdownMenu.classList.contains('show');
-      yearDropdownMenu.classList.toggle('show', willShow);
-      yearSelectorWrap.classList.toggle('open', willShow);
-      placeNavMenu(yearDropdownMenu);
-    });
+    // 年月选择器保留原有范围和计数，选项使用原生按钮。
+    function setNavOpen(wrap, open) {
+      if (wrap.classList.contains('open') === open) return;
+      const button = wrap.querySelector('.nav-pill-btn');
+      const menu = wrap.querySelector('.nav-dropdown-menu');
+      wrap.classList.toggle('open', open);
+      button.setAttribute('aria-expanded', String(open));
+      menu.classList.toggle('show', open);
+      if (open) placeNavMenu(menu);
+    }
 
-    yearDropdownMenu.addEventListener('click', (e) => {
+    for (const wrap of [yearSelectorWrap, monthSelectorWrap]) {
+      const button = wrap.querySelector('.nav-pill-btn');
+      button.addEventListener('click', e => {
+        e.stopPropagation();
+        const other = wrap === yearSelectorWrap ? monthSelectorWrap : yearSelectorWrap;
+        setNavOpen(other, false);
+        setNavOpen(wrap, !wrap.classList.contains('open'));
+      });
+      wrap.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || !wrap.classList.contains('open')) return;
+        e.preventDefault();
+        setNavOpen(wrap, false);
+        button.focus({ preventScroll: true });
+      });
+      wrap.addEventListener('focusout', e => {
+        if (e.relatedTarget && !wrap.contains(e.relatedTarget)) setNavOpen(wrap, false);
+      });
+    }
+
+    yearDropdownMenu.addEventListener('click', e => {
       const item = e.target.closest('.nav-dropdown-item');
       if (!item) return;
       selectYear(item.dataset.year);
+      yearSelectorBtn.focus({ preventScroll: true });
     });
 
-    monthSelectorBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      yearDropdownMenu.classList.remove('show');
-      if (yearSelectorWrap) yearSelectorWrap.classList.remove('open');
-      const willShow = !monthDropdownMenu.classList.contains('show');
-      monthDropdownMenu.classList.toggle('show', willShow);
-      monthSelectorWrap.classList.toggle('open', willShow);
-      placeNavMenu(monthDropdownMenu);
-    });
-
-    monthDropdownMenu.addEventListener('click', (e) => {
+    monthDropdownMenu.addEventListener('click', e => {
       const item = e.target.closest('.nav-dropdown-item');
       if (!item) return;
       selectMonth(item.dataset.month);
+      monthSelectorBtn.focus({ preventScroll: true });
     });
 
 
@@ -5238,12 +5149,10 @@
     // 点击外部关闭下拉菜单
     document.addEventListener('click', (e) => {
       if (yearSelectorWrap && !yearSelectorWrap.contains(e.target)) {
-        yearDropdownMenu.classList.remove('show');
-        yearSelectorWrap.classList.remove('open');
+        setNavOpen(yearSelectorWrap, false);
       }
       if (monthSelectorWrap && !monthSelectorWrap.contains(e.target)) {
-        monthDropdownMenu.classList.remove('show');
-        monthSelectorWrap.classList.remove('open');
+        setNavOpen(monthSelectorWrap, false);
       }
     });
 
@@ -5388,7 +5297,24 @@
     }
 
     // 记笔记弹窗逻辑
+    function updateGuestDraft() {
+      const guest = !currentUser;
+      document.getElementById('guestDraft').hidden = !guest;
+      document.getElementById('copyGuestDraft').disabled = !guest ||
+        ![createTitle, createUrl, createNoteInput].some(field => field.value.trim());
+      if (guest) createNoteInput.setAttribute('aria-describedby', 'guestDraftHint');
+      else createNoteInput.removeAttribute('aria-describedby');
+    }
+    createModal.addEventListener('input', updateGuestDraft);
+    document.getElementById('copyGuestDraft').addEventListener('click', async () => {
+      const text = [createTitle.value.trim(), createUrl.value.trim(), createNoteInput.value].filter(Boolean).join('\n');
+      const copied = await copyTextToClipboard(text);
+      showUndoToast(copied ? '已复制' : '复制失败', null, 2300, copied ? '✓' : '⚠️');
+    });
+
     function showCreateModal() {
+      if (undoToast.dataset.kind === 'longpress-hint') hideUndoToast();
+      updateGuestDraft();
       createModal.classList.add('show');
       autoResizeTextarea(createNoteInput, 96, 320);
       setTimeout(() => {
@@ -5436,6 +5362,7 @@
         if (index >= 0) layers.splice(index, 1);
       }
       docBackLayer = null;
+      window.PageTraceMobile?.focusMenuAction('doc');
     }
 
     openCreateBtn.addEventListener('click', showCreateModal);
@@ -5513,6 +5440,7 @@
     function showTrashModal() {
       if (trashModal.classList.contains('show')) return;
       trashModal.classList.add('show');
+      closeTrashModal.focus({ preventScroll: true });
       if (window.PageTraceTouchUI) {
         trashBackLayer = hideTrashModal;
         window.PageTraceTouchUI.layers.push(trashBackLayer);
@@ -5528,6 +5456,7 @@
         if (index >= 0) layers.splice(index, 1);
       }
       trashBackLayer = null;
+      window.PageTraceMobile?.focusMenuAction('trash');
       if (unsubscribeTrash) unsubscribeTrash();
       unsubscribeTrash = null;
       trashGeneration++;
@@ -5614,11 +5543,12 @@
     let undoToastTimer = null;
     let currentUndoCallback = null;
 
-    function showUndoToast(msg, onUndo, duration = 5000, icon) {
+    function showUndoToast(msg, onUndo, duration = 5000, icon, kind = '') {
       if (undoToastTimer) {
         clearTimeout(undoToastTimer);
         undoToastTimer = null;
       }
+      undoToast.dataset.kind = kind;
       undoToastText.textContent = msg;
       // Plain notices (no undo action) get a neutral icon and no undo/close buttons.
       undoToastIcon.textContent = icon || (onUndo ? '🗑️' : '✅');
@@ -5638,6 +5568,7 @@
         undoToastTimer = null;
       }
       undoToast.classList.remove('show');
+      delete undoToast.dataset.kind;
       currentUndoCallback = null;
     }
 
@@ -5942,6 +5873,8 @@
 
     // 全局快捷键 (/ 搜索，N 新建速记，? 帮助文档，ESC 退出)
     window.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== 'Escape' && document.documentElement.classList.contains('pt-menu-open')) return;
       const isInputActive = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
       
       if (e.key === '/' && !isInputActive) {
@@ -5968,6 +5901,7 @@
         const hasOpenMenu = document.querySelector('.note-menu-dropdown.show');
         if (hasOpenMenu) {
           closeAllNoteMenus();
+          hasOpenMenu.previousElementSibling?.focus({ preventScroll: true });
           return;
         }
         if (createModal.classList.contains('show')) {
@@ -5991,6 +5925,7 @@
     window.openEditModal = function(id) {
       const item = findKnownNote(id);
       if (!item) return;
+      if (undoToast.dataset.kind === 'longpress-hint') hideUndoToast();
       currentEditingId = id;
       editTitle.value = getOptionalTitle(item.title);
       editUrl.value = item.url || '';
@@ -6224,12 +6159,17 @@
       closeAllNoteMenus();
       if (!wasOpen) {
         targetMenu.classList.add('show');
+        e.currentTarget.setAttribute('aria-expanded', 'true');
+        const trigger = e.currentTarget.getBoundingClientRect();
+        const below = window.innerHeight - trigger.bottom;
+        targetMenu.classList.toggle('open-above', below < targetMenu.offsetHeight + 12 && trigger.top > below);
       }
     };
 
     window.closeAllNoteMenus = function() {
       document.querySelectorAll('.note-menu-dropdown.show').forEach(el => {
-        el.classList.remove('show');
+        el.classList.remove('show', 'open-above');
+        el.previousElementSibling?.setAttribute('aria-expanded', 'false');
       });
     };
 
@@ -6444,6 +6384,7 @@
     }
 
     function updateMobileAccountUI(user) {
+      if (createModal.classList.contains('show')) updateGuestDraft();
       const container = document.getElementById('mobileAccountContainer');
       if (!container) return;
       if (user) {
@@ -6517,7 +6458,7 @@
   </script>
   <script src="android-bridge.js"></script>
   <script src="touch-ui.js?v=1.16.3"></script>
-  <script src="mobile-ui.js?v=1.16.4-keep-below"></script>
-  <script src="i18n.js?v=1.16.3"></script>
+  <script src="mobile-ui.js?v=20261213-1"></script>
+  <script src="i18n.js?v=20261213-1"></script>
 </body>
 </html>

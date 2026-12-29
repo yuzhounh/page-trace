@@ -23,7 +23,10 @@ function setup(touch = false) {
     list.insertAdjacentHTML('beforeend', `<article class="note-item-row" data-id="${id}"><div id="noteBody-${id}" class="note-body is-collapsed"><div class="note-preview">摘要</div><div class="note-full"><a href="https://example.com">正文链接</a><p>长正文</p></div></div><button class="note-expand-btn"></button></article>`);
     list.lastElementChild.getBoundingClientRect = () => ({ top: top(id) - y, bottom: top(id) + height(id) - y, height: height(id) });
   }
-  w.eval(html.slice(html.indexOf('    function collapseNoteKeepingBelow('), html.indexOf('    // 年份与月份下拉打开/切换')));
+  const start = html.indexOf('function collapseNoteKeepingBelow(');
+  const end = html.indexOf('function placeNavMenu(', start);
+  assert.ok(start >= 0 && end > start, 'Missing note collapse code boundaries');
+  w.eval(html.slice(start, end));
   const toggle = id => w.toggleNoteExpanded({ stopPropagation() {}, currentTarget: list.querySelector(`[data-id="${id}"] button`) }, id);
   const flush = () => { for (let i = 0; frames.size && i < 10; i++) { const callbacks = [...frames.values()]; frames.clear(); callbacks.forEach(fn => fn()); } };
   return { w, list, scrolls, toggle, flush, top, setY: value => { y = value; }, y: () => y, setOrigin: value => { origin = value; } };

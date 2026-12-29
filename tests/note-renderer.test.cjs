@@ -228,8 +228,10 @@ test('expand and collapse retain formatted DOM', () => {
   dom.window.requestAnimationFrame = () => 1;
   dom.window.cancelAnimationFrame = () => {};
   dom.window.scrollTo = () => {};
-  const code = html.slice(html.indexOf('    function collapseNoteKeepingBelow('), html.indexOf('    // 年份与月份下拉打开/切换'));
-  dom.window.eval(code);
+  const start = html.indexOf('function collapseNoteKeepingBelow(');
+  const end = html.indexOf('function placeNavMenu(', start);
+  assert.ok(start >= 0 && end > start, 'Missing note collapse code boundaries');
+  dom.window.eval(html.slice(start, end));
   const event = { stopPropagation() {}, currentTarget: root.querySelector('button') };
   dom.window.toggleNoteExpanded(event, 'test');
   assert.equal(root.querySelector('.note-body').innerHTML, formatted);
