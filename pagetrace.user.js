@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PageTrace - Web Memo & Cloud Capture
 // @namespace    https://page-trace.pages.dev/
-// @version      1.16.11
+// @version      1.16.12
 // @description  优雅捕获网页标题、网址与速记笔记，并无缝同步到 Firebase Cloud Firestore。支持快捷键与本地认证桥接。
 // @author       Jing Wang
 // @license      GPL-3.0
@@ -568,6 +568,8 @@
       :host { all: initial; direction: ltr; }
       .pt-wrap {
         --edge: 28px;
+        --button-size: 46px;
+        --button-space: calc(var(--button-size) + 10px);
         --right: max(var(--edge), env(safe-area-inset-right, 0px));
         --bottom: max(var(--edge), env(safe-area-inset-bottom, 0px));
         --space-x: calc(100vw - var(--right) - max(12px, env(safe-area-inset-left, 0px)));
@@ -599,6 +601,21 @@
         user-select: none;
         -webkit-user-select: none;
       }
+      /* 桌面端与最下方的站点按钮并排，知乎的回顶箭头独占上一行。 */
+      @media (min-width: 769px) {
+        .pt-wrap.pt-x {
+          --button-size: 52px;
+          --right: max(84px, env(safe-area-inset-right, 0px));
+          --bottom: max(20px, env(safe-area-inset-bottom, 0px));
+        }
+        .pt-wrap.pt-zhihu {
+          --button-size: 60px;
+          --button-radius: 20px;
+          --bottom: max(28px, env(safe-area-inset-bottom, 0px));
+          --right: max(104px, env(safe-area-inset-right, 0px));
+        }
+        .pt-wrap:is(.pt-x, .pt-zhihu) .pt-pill-btn > svg { width: 24px; height: 24px; }
+      }
       .pt-wrap.dark {
         color-scheme: dark;
         --paper: #1e293b;
@@ -627,7 +644,7 @@
         padding: 0;
         font: inherit;
         cursor: pointer;
-        transition: color .15s, background-color .15s, border-color .15s, box-shadow .15s;
+        transition: opacity .15s, color .15s, background-color .15s, border-color .15s, box-shadow .15s;
       }
       .pt-wrap :is(button, a):focus-visible {
         outline: 2px solid var(--ring);
@@ -649,7 +666,7 @@
         gap: 10px;
         pointer-events: auto;
         width: min(348px, var(--space-x));
-        max-height: calc(var(--space-y) - 56px);
+        max-height: calc(var(--space-y) - var(--button-space));
         padding: 12px;
         overflow-y: auto;
       }
@@ -751,10 +768,10 @@
       .pt-bar { position: relative; pointer-events: auto; display: flex; }
       .pt-tooltip {
         position: absolute;
-        right: 56px;
+        right: var(--button-space);
         bottom: 0;
         width: max-content;
-        max-width: calc(var(--space-x) - 56px);
+        max-width: calc(var(--space-x) - var(--button-space));
         max-height: var(--space-y);
         overflow-y: auto;
         pointer-events: none;
@@ -785,14 +802,14 @@
       .pt-tip-row:last-child .pt-tip-desc { color: var(--muted); }
 
       .pt-wrap .pt-pill-btn {
-        width: 46px;
-        height: 46px;
+        width: var(--button-size);
+        height: var(--button-size);
         border: 1px solid var(--line);
-        border-radius: 50%;
+        border-radius: var(--button-radius, 50%);
         background: var(--paper);
         color: var(--muted);
         box-shadow: 0 2px 9px #0f172a24;
-        opacity: .82;
+        opacity: .3;
       }
       .pt-pill-btn:is(:hover, :focus-visible, .recording, .success, .warning, .error) {
         color: var(--accent);
@@ -813,9 +830,9 @@
       @media (max-width: 440px) {
         .pt-tooltip {
           right: 0;
-          bottom: 56px;
+          bottom: var(--button-space);
           max-width: var(--space-x);
-          max-height: calc(var(--space-y) - 56px);
+          max-height: calc(var(--space-y) - var(--button-space));
           gap: 6px 10px;
           padding: 10px;
         }
@@ -967,6 +984,22 @@
     wrap.append(card, bar);
     shadow.append(style, wrap);
     document.body.appendChild(host);
+
+    if (window.location.hostname === 'www.zhihu.com' || window.location.hostname === 'zhihu.com') {
+      wrap.classList.add('pt-zhihu');
+    }
+    if (window.location.hostname === 'x.com' || window.location.hostname === 'www.x.com') {
+      // 看图模式右侧是评论区，没有 Chat。站内开关图片时不会重新挂载脚本。
+      const syncXLayout = () => {
+        if (!host.isConnected) {
+          window.navigation?.removeEventListener('currententrychange', syncXLayout);
+          return;
+        }
+        wrap.classList.toggle('pt-x', !/\/photo\/\d+\/?$/.test(window.location.pathname));
+      };
+      window.navigation?.addEventListener('currententrychange', syncXLayout);
+      syncXLayout();
+    }
 
     const SVG_ICONS = {
       success: { width: 22, height: 22, strokeWidth: 2.8, shapes: [{ tag: 'polyline', attributes: { points: '20 6 9 17 4 12' } }] },
