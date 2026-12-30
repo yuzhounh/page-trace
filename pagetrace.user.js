@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PageTrace - Web Memo & Cloud Capture
 // @namespace    https://page-trace.pages.dev/
-// @version      1.16.12
+// @version      1.16.13
 // @description  优雅捕获网页标题、网址与速记笔记，并无缝同步到 Firebase Cloud Firestore。支持快捷键与本地认证桥接。
 // @author       Jing Wang
 // @license      GPL-3.0
@@ -601,8 +601,11 @@
         user-select: none;
         -webkit-user-select: none;
       }
-      /* 桌面端与最下方的站点按钮并排，知乎的回顶箭头独占上一行。 */
+      /* 桌面端普通网页用 56px 悬浮球；X 与知乎分别与最下方的站点按钮并排，知乎的回顶箭头独占上一行。 */
       @media (min-width: 769px) {
+        .pt-wrap {
+          --button-size: 56px;
+        }
         .pt-wrap.pt-x {
           --button-size: 52px;
           --right: max(84px, env(safe-area-inset-right, 0px));
@@ -614,7 +617,7 @@
           --bottom: max(28px, env(safe-area-inset-bottom, 0px));
           --right: max(104px, env(safe-area-inset-right, 0px));
         }
-        .pt-wrap:is(.pt-x, .pt-zhihu) .pt-pill-btn > svg { width: 24px; height: 24px; }
+        .pt-wrap .pt-pill-btn > svg { width: 24px; height: 24px; }
       }
       .pt-wrap.dark {
         color-scheme: dark;
