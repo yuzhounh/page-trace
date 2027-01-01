@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PageTrace - Web Memo & Cloud Capture
 // @namespace    https://page-trace.pages.dev/
-// @version      1.16.13
+// @version      1.17.0
 // @description  优雅捕获网页标题、网址与速记笔记，并无缝同步到 Firebase Cloud Firestore。支持快捷键与本地认证桥接。
 // @author       Jing Wang
 // @license      GPL-3.0
@@ -556,6 +556,110 @@
     return svg;
   }
 
+  let syncCorner = () => {};
+
+  function cornerLayout(host, lastGap) {
+    if (innerWidth < 769 || !document.elementsFromPoint) return;
+    const domain = location.hostname.replace(/^www\./, '');
+    const isX = domain === 'x.com';
+    const isZhihu = domain === 'zhihu.com';
+    if (isX && /\/photo\/\d+\/?$/.test(location.pathname)) return;
+
+    // 只在视口右下角取样。跳过自有 Shadow DOM，不能穿透原站弹窗。
+    const viewport = document.compatMode === 'BackCompat' ? document.body : document.documentElement;
+    const width = viewport.clientWidth;
+    const height = viewport.clientHeight;
+    const hit = (x, y) => document.elementsFromPoint(x, y).find(el => el !== host);
+    const control = 'button, a[href], [role="button"]';
+    const seen = new Set();
+    function sample(x, y, maxRight = 64) {
+      const el = hit(x, y)?.closest(control);
+      if (!el || seen.has(el)) return;
+      seen.add(el);
+      const r = el.getBoundingClientRect();
+      if (r.width < 40 || r.width > 72 || Math.abs(r.width - r.height) > 1 ||
+          r.right > width + 1 || r.bottom > height + 1 || width - r.right > maxRight) return;
+      if (el.closest('dialog,[role="dialog"],[aria-modal="true"],[aria-hidden="true"],[inert],video,[data-ad-slot],.video-js,.html5-video-player')) return;
+      const label = el.getAttribute('aria-label') || el.title || '';
+      if (/close|dismiss|advert|sponsor|mute|playback|关闭|广告|静音|播放/i.test(label)) return;
+      const icon = el.querySelector('svg,img,i');
+      if (!icon || (!isX && !isZhihu && (el.innerText || '').trim())) return;
+      let fixed = false;
+      for (let node = el; node; node = node.parentElement) {
+        const css = getComputedStyle(node);
+        if (css.visibility !== 'visible' || Number(css.opacity) < .1) return;
+        if (css.position === 'fixed') {
+          if (!isX && !isZhihu && (node.offsetWidth > 180 || node.offsetHeight > 400 ||
+              node.querySelector('video,iframe'))) return;
+          fixed = true;
+          break;
+        }
+      }
+      if (!fixed) return;
+      // 旧版 X 的背景和阴影画在等大的内层元素上。
+      const face = el.firstElementChild;
+      const style = face?.tagName === 'DIV' && Math.abs(face.offsetWidth - r.width) < 1 &&
+        Math.abs(face.offsetHeight - r.height) < 1 && getComputedStyle(face).backgroundColor !== 'rgba(0, 0, 0, 0)'
+        ? getComputedStyle(face) : getComputedStyle(el);
+      if (!isX && !isZhihu && (style.backgroundColor === 'rgba(0, 0, 0, 0)' || !parseFloat(style.borderRadius))) return;
+      return { el, r, label, style, icon };
+    }
+
+    let base;
+    for (const dy of [26, 52, 78]) {
+      for (const dx of [26, 52, 78]) {
+        const item = sample(width - dx, height - dy);
+        if (!item || height - item.r.bottom > 52) continue;
+        if (isX && !/^(chat|聊天|私信|チャット)$/i.test(item.label)) continue;
+        if (isZhihu && !/看山|kanshan/i.test(item.label) && !item.el.closest('.CornerButtons')) continue;
+        if (isZhihu && /回到顶部|back to top/i.test(item.label)) continue;
+        if (!base || item.r.bottom > base.r.bottom ||
+            (item.r.bottom === base.r.bottom && item.r.right > base.r.right)) base = item;
+      }
+    }
+    if (!base) return;
+    // 在边缘外 36px 取样，覆盖 4–32px 净空。只将同尺寸、同行或同列的按钮配对。
+    seen.clear();
+    const anchor = base.r;
+    const matches = (item, axis) => item && Math.abs(item.r.width - anchor.width) <= 1 &&
+      Math.abs(item.r.height - anchor.height) <= 1 && Math.abs(item.r[axis] - anchor[axis]) <= 1;
+    let gap = isX || isZhihu ? lastGap ?? (isZhihu ? 16 : 12) : 12;
+    const sibling = !isX && !isZhihu && sample(anchor.left - 36, anchor.top + anchor.height / 2, 168);
+    if (matches(sibling, 'top')) {
+      // 同行从左端继续排列，避免覆盖已有按钮。
+      gap = anchor.left - sibling.r.right;
+      if (gap < 4 || gap > 32) return;
+      base = sibling;
+    } else {
+      const above = sample(anchor.left + anchor.width / 2, anchor.top - 36);
+      if (matches(above, 'left')) {
+        const space = anchor.top - above.r.bottom;
+        if (space >= 4 && space <= 32) gap = space;
+      }
+    }
+    const { r, style, icon } = base;
+    const left = r.left - gap - r.width;
+    for (const fx of [.15, .5, .85]) {
+      for (const fy of [.15, .5, .85]) {
+        const target = hit(left + r.width * fx, r.top + r.height * fy);
+        if (target?.closest(control + ',input,textarea,select,iframe,video,[contenteditable="true"]')) return;
+      }
+    }
+    const iconSize = Math.round(icon.getBoundingClientRect().width);
+    const values = {
+      right: 'max(' + (width - r.left + gap) + 'px, env(safe-area-inset-right, 0px))',
+      bottom: 'max(' + (height - r.bottom) + 'px, env(safe-area-inset-bottom, 0px))',
+      'native-size': r.width + 'px',
+      'native-radius': style.borderRadius,
+      'native-shadow': style.boxShadow,
+      'native-border': style.border,
+      'native-color': style.color
+    };
+    if (style.backgroundColor !== 'rgba(0, 0, 0, 0)') values['native-bg'] = style.backgroundColor;
+    if (iconSize >= 16 && iconSize <= r.width * .7) values['native-icon'] = iconSize + 'px';
+    return { gap, values };
+  }
+
   function mount() {
     if (!document.body || document.getElementById(CONFIG.HOST_ID)) return;
 
@@ -601,23 +705,9 @@
         user-select: none;
         -webkit-user-select: none;
       }
-      /* 桌面端普通网页用 56px 悬浮球；X 与知乎分别与最下方的站点按钮并排，知乎的回顶箭头独占上一行。 */
       @media (min-width: 769px) {
-        .pt-wrap {
-          --button-size: 56px;
-        }
-        .pt-wrap.pt-x {
-          --button-size: 52px;
-          --right: max(84px, env(safe-area-inset-right, 0px));
-          --bottom: max(20px, env(safe-area-inset-bottom, 0px));
-        }
-        .pt-wrap.pt-zhihu {
-          --button-size: 60px;
-          --button-radius: 20px;
-          --bottom: max(28px, env(safe-area-inset-bottom, 0px));
-          --right: max(104px, env(safe-area-inset-right, 0px));
-        }
-        .pt-wrap .pt-pill-btn > svg { width: 24px; height: 24px; }
+        .pt-wrap { --button-size: var(--native-size, 56px); }
+        .pt-wrap .pt-pill-btn > svg { width: var(--native-icon, 24px); height: var(--native-icon, 24px); }
       }
       .pt-wrap.dark {
         color-scheme: dark;
@@ -807,11 +897,11 @@
       .pt-wrap .pt-pill-btn {
         width: var(--button-size);
         height: var(--button-size);
-        border: 1px solid var(--line);
-        border-radius: var(--button-radius, 50%);
-        background: var(--paper);
-        color: var(--muted);
-        box-shadow: 0 2px 9px #0f172a24;
+        border: var(--native-border, 1px solid var(--line));
+        border-radius: var(--native-radius, 50%);
+        background: var(--native-bg, var(--paper));
+        color: var(--native-color, var(--muted));
+        box-shadow: var(--native-shadow, 0 2px 9px #0f172a24);
         opacity: .3;
       }
       .pt-pill-btn:is(:hover, :focus-visible, .recording, .success, .warning, .error) {
@@ -988,21 +1078,23 @@
     shadow.append(style, wrap);
     document.body.appendChild(host);
 
-    if (window.location.hostname === 'www.zhihu.com' || window.location.hostname === 'zhihu.com') {
-      wrap.classList.add('pt-zhihu');
-    }
-    if (window.location.hostname === 'x.com' || window.location.hostname === 'www.x.com') {
-      // 看图模式右侧是评论区，没有 Chat。站内开关图片时不会重新挂载脚本。
-      const syncXLayout = () => {
-        if (!host.isConnected) {
-          window.navigation?.removeEventListener('currententrychange', syncXLayout);
-          return;
-        }
-        wrap.classList.toggle('pt-x', !/\/photo\/\d+\/?$/.test(window.location.pathname));
-      };
-      window.navigation?.addEventListener('currententrychange', syncXLayout);
-      syncXLayout();
-    }
+    // 复用可见标签页的挂载检查，兼顾延迟加载、站内导航和按钮改版。
+    let lastGap;
+    let previousLayout;
+    syncCorner = () => {
+      if (!host.isConnected || card.classList.contains('active') || document.hidden) return;
+      const layout = cornerLayout(host, lastGap);
+      if (layout) lastGap = layout.gap;
+      const values = layout?.values || {};
+      const key = JSON.stringify(values);
+      if (previousLayout === key) return;
+      previousLayout = key;
+      for (const name of ['right', 'bottom', 'native-size', 'native-icon', 'native-radius',
+                          'native-border', 'native-bg', 'native-color', 'native-shadow']) {
+        wrap.style.setProperty('--' + name, values[name] || '');
+      }
+    };
+    syncCorner();
 
     const SVG_ICONS = {
       success: { width: 22, height: 22, strokeWidth: 2.8, shapes: [{ tag: 'polyline', attributes: { points: '20 6 9 17 4 12' } }] },
@@ -1407,10 +1499,17 @@
     // 兜底定时检查：后台标签页不需要界面，隐藏时跳过，重新可见时立即补查一次
     const ensureMounted = () => {
       if (document.hidden) return;
-      if (!document.getElementById(CONFIG.HOST_ID)) {
-        mount();
-      }
+      if (!document.getElementById(CONFIG.HOST_ID)) mount();
+      else syncCorner();
     };
+    let frame;
+    const scheduleLayout = () => {
+      if (frame || document.hidden) return;
+      frame = requestAnimationFrame(() => { frame = 0; syncCorner(); });
+    };
+    window.addEventListener('resize', scheduleLayout);
+    window.addEventListener('load', scheduleLayout);
+    window.navigation?.addEventListener('currententrychange', scheduleLayout);
     let mountTimer = null;
     const syncMountTimer = () => {
       if (mountTimer !== null) clearInterval(mountTimer);
