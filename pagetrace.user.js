@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PageTrace - Web Memo & Cloud Capture
 // @namespace    https://page-trace.pages.dev/
-// @version      1.17.0
+// @version      1.17.1
 // @description  优雅捕获网页标题、网址与速记笔记，并无缝同步到 Firebase Cloud Firestore。支持快捷键与本地认证桥接。
 // @author       Jing Wang
 // @license      GPL-3.0
@@ -571,9 +571,11 @@
     const height = viewport.clientHeight;
     const hit = (x, y) => document.elementsFromPoint(x, y).find(el => el !== host);
     const control = 'button, a[href], [role="button"]';
+    const drawer = '[data-testid="chat-drawer-main"]';
+    const candidate = isX ? control + ', ' + drawer : control;
     const seen = new Set();
     function sample(x, y, maxRight = 64) {
-      const el = hit(x, y)?.closest(control);
+      const el = hit(x, y)?.closest(candidate);
       if (!el || seen.has(el)) return;
       seen.add(el);
       const r = el.getBoundingClientRect();
@@ -582,8 +584,10 @@
       if (el.closest('dialog,[role="dialog"],[aria-modal="true"],[aria-hidden="true"],[inert],video,[data-ad-slot],.video-js,.html5-video-player')) return;
       const label = el.getAttribute('aria-label') || el.title || '';
       if (/close|dismiss|advert|sponsor|mute|playback|关闭|广告|静音|播放/i.test(label)) return;
+      // X 的嵌入式 Chat 只暴露外框，内部图标不在当前文档中。
+      const embedded = isX && el.matches(drawer) && !!el.querySelector('[data-testid="xchatEmbedDrawer"]');
       const icon = el.querySelector('svg,img,i');
-      if (!icon || (!isX && !isZhihu && (el.innerText || '').trim())) return;
+      if ((!icon && !embedded) || (!isX && !isZhihu && (el.innerText || '').trim())) return;
       let fixed = false;
       for (let node = el; node; node = node.parentElement) {
         const css = getComputedStyle(node);
@@ -602,7 +606,7 @@
         Math.abs(face.offsetHeight - r.height) < 1 && getComputedStyle(face).backgroundColor !== 'rgba(0, 0, 0, 0)'
         ? getComputedStyle(face) : getComputedStyle(el);
       if (!isX && !isZhihu && (style.backgroundColor === 'rgba(0, 0, 0, 0)' || !parseFloat(style.borderRadius))) return;
-      return { el, r, label, style, icon };
+      return { el, r, label, style, icon, embedded };
     }
 
     let base;
@@ -610,7 +614,7 @@
       for (const dx of [26, 52, 78]) {
         const item = sample(width - dx, height - dy);
         if (!item || height - item.r.bottom > 52) continue;
-        if (isX && !/^(chat|聊天|私信|チャット)$/i.test(item.label)) continue;
+        if (isX && !item.el.matches(drawer) && !/^(chat|聊天|私信|チャット)$/i.test(item.label)) continue;
         if (isZhihu && !/看山|kanshan/i.test(item.label) && !item.el.closest('.CornerButtons')) continue;
         if (isZhihu && /回到顶部|back to top/i.test(item.label)) continue;
         if (!base || item.r.bottom > base.r.bottom ||
@@ -634,7 +638,13 @@
       const above = sample(anchor.left + anchor.width / 2, anchor.top - 36);
       if (matches(above, 'left')) {
         const space = anchor.top - above.r.bottom;
-        if (space >= 4 && space <= 32) gap = space;
+        if (space >= 4 && space <= 32) {
+          gap = space;
+          if (base.embedded && /grok/i.test(above.label)) {
+            base.style = above.style;
+            base.icon = above.icon;
+          }
+        }
       }
     }
     const { r, style, icon } = base;
@@ -642,10 +652,16 @@
     for (const fx of [.15, .5, .85]) {
       for (const fy of [.15, .5, .85]) {
         const target = hit(left + r.width * fx, r.top + r.height * fy);
-        if (target?.closest(control + ',input,textarea,select,iframe,video,[contenteditable="true"]')) return;
+        const obstacle = target?.closest(control + ',input,textarea,select,iframe,video,[contenteditable="true"]');
+        if (!obstacle) continue;
+        if (!isX) return;
+        // X 侧栏随正文滚动，不能因链接或 sticky 区域的关闭按钮而回退到 Chat 上。
+        for (let node = obstacle; node; node = node.parentElement) {
+          if (getComputedStyle(node).position === 'fixed') return;
+        }
       }
     }
-    const iconSize = Math.round(icon.getBoundingClientRect().width);
+    const iconSize = Math.round(icon?.getBoundingClientRect().width ?? 0);
     const values = {
       right: 'max(' + (width - r.left + gap) + 'px, env(safe-area-inset-right, 0px))',
       bottom: 'max(' + (height - r.bottom) + 'px, env(safe-area-inset-bottom, 0px))',
